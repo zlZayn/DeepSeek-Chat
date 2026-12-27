@@ -1,6 +1,6 @@
 [package]
 name = "deepseek-chat"
-version = "1.0.1"
+version = "1.1.0"
 description = "A minimal, elegant desktop window for DeepSeek Chat"
 authors = ["speak"]
 edition = "2021"
@@ -24,8 +24,8 @@ sys-locale = "0.3"
 url = "2"
 
 [profile.release]
-codegen-units = 1
-lto = true
+codegen-units = 16
+lto = false
 opt-level = "s"
-panic = "abort"
-strip = true
+panic = "unwind"
+strip = "none"

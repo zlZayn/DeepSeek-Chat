@@ -659,7 +659,7 @@ dependencies = [
 
 [[package]]
 name = "deepseek-chat"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "open",
  "serde",
