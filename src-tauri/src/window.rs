@@ -1,4 +1,5 @@
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
@@ -6,9 +7,23 @@ use url::Url;
 
 use crate::constants::{APP_NAME, DEFAULT_HEIGHT, DEFAULT_WIDTH, MAIN_WINDOW, MIN_HEIGHT, MIN_WIDTH};
 use crate::settings::{default_url, validate_url, AppState};
-use crate::{geometry, injected, navigation, tray};
+use crate::{geometry, injected, navigation, settings_window, tray};
 
 static LAST_MAXIMIZED: AtomicBool = AtomicBool::new(false);
+static CURRENT_DARK: AtomicBool = AtomicBool::new(false);
+const FOCUS_DELAY_MS: u64 = 120;
+
+pub fn current_dark() -> bool {
+    CURRENT_DARK.load(Ordering::SeqCst)
+}
+
+/// The target site is the single source of truth for light/dark appearance.
+pub fn apply_theme(app: &AppHandle, dark: bool) {
+    if CURRENT_DARK.swap(dark, Ordering::SeqCst) != dark {
+        sync_shell_state(app);
+        settings_window::sync_theme(app);
+    }
+}
 
 pub fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(MAIN_WINDOW)
@@ -33,6 +48,7 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<WebviewW
             settings.always_on_top,
             false,
             settings.language,
+            current_dark(),
         ))
         .on_navigation(move |url| navigation::handle(&nav_app, url))
         .on_new_window(|url, _| {
@@ -81,7 +97,18 @@ pub fn show(app: &AppHandle) {
     };
     geometry::clamp_visible(app, &win);
     reveal(&win);
+    focus_composer(&win);
     tray::refresh(app);
+}
+
+/// Focus the chat composer after the window is active so typing works immediately.
+fn focus_composer(win: &WebviewWindow) {
+    let win = win.clone();
+    let script = injected::focus_composer_script();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(FOCUS_DELAY_MS));
+        let _ = win.eval(script);
+    });
 }
 
 pub fn hide(app: &AppHandle) {
@@ -191,6 +218,7 @@ pub fn sync_shell_state(app: &AppHandle) {
         settings.always_on_top,
         maximized,
         settings.language,
+        current_dark(),
     ));
 }
 

@@ -53,6 +53,16 @@ pub fn open(app: &AppHandle) {
     });
 }
 
+pub fn sync_theme(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window(SETTINGS_WINDOW) {
+        let script = format!(
+            "window.__dscSetTheme && window.__dscSetTheme({});",
+            window::current_dark()
+        );
+        let _ = win.eval(script);
+    }
+}
+
 /// Resize and show the window using the page-reported height in CSS pixels.
 pub fn fit(app: &AppHandle, height: f64, scale: f64) -> Result<(), String> {
     let win = app

@@ -1,7 +1,7 @@
 /* Design tokens adapted from dsh-client-ui-theme (design-platform.css, base.css).
    Only the subset used by this settings window is kept. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   --dsw-static-deepseek-400: rgb(122, 170, 255);
   --dsw-static-deepseek-500: rgb(65, 118, 230);
@@ -29,7 +29,7 @@
   --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-600);
   --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-400);
   --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-00);
-  --dsw-alias-brand-primary: var(--dsw-static-neutral-bluish-1000);
+  --dsw-alias-brand-primary: var(--dsw-static-deepseek-500);
   --dsw-alias-interactive-bg-hover: rgba(38, 49, 72, 0.06);
   --dsw-alias-interactive-bg-active: rgba(38, 49, 72, 0.1);
   --dsw-alias-state-business-primary: var(--dsw-static-deepseek-500);
@@ -51,26 +51,25 @@
   --dsw-focus-ring-width: 2px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-850);
-    --dsw-alias-bg-module-platform: var(--dsw-static-neutral-bluish-800);
-    --dsw-alias-border-l2: rgba(255, 255, 255, 0.12);
-    --dsw-alias-border-l3: rgba(255, 255, 255, 0.16);
-    --dsw-alias-border-l4: rgba(255, 255, 255, 0.2);
-    --dsw-alias-label-primary: var(--dsw-static-neutral-bluish-50);
-    --dsw-alias-brand-primary: var(--dsw-static-neutral-bluish-50);
-    --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-1000);
-    --dsw-alias-label-secondary: var(--dsw-static-neutral-bluish-300);
-    --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-400);
-    --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-600);
-    --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.08);
-    --dsw-alias-interactive-bg-active: rgba(255, 255, 255, 0.14);
-    --dsw-alias-state-business-primary: var(--dsw-static-deepseek-400);
-    --dsw-alias-state-error-primary: var(--dsw-static-red-400);
-    --dsw-alias-switch-thumb: var(--dsw-static-neutral-bluish-400);
-    --dsw-alias-toast-bg: var(--dsw-static-neutral-bluish-750);
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-850);
+  --dsw-alias-bg-module-platform: var(--dsw-static-neutral-bluish-800);
+  --dsw-alias-border-l2: rgba(255, 255, 255, 0.12);
+  --dsw-alias-border-l3: rgba(255, 255, 255, 0.16);
+  --dsw-alias-border-l4: rgba(255, 255, 255, 0.2);
+  --dsw-alias-label-primary: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-brand-primary: var(--dsw-static-deepseek-400);
+  --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-label-secondary: var(--dsw-static-neutral-bluish-300);
+  --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-400);
+  --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-600);
+  --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.08);
+  --dsw-alias-interactive-bg-active: rgba(255, 255, 255, 0.14);
+  --dsw-alias-state-business-primary: var(--dsw-static-deepseek-400);
+  --dsw-alias-state-error-primary: var(--dsw-static-red-400);
+  --dsw-alias-switch-thumb: var(--dsw-static-neutral-bluish-400);
+  --dsw-alias-toast-bg: var(--dsw-static-neutral-bluish-750);
 }
 
 :root {
@@ -78,8 +77,6 @@
   --dsh-segment-active: var(--dsw-static-neutral-bluish-00);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --dsh-segment-active: rgba(255, 255, 255, 0.14);
-  }
+:root[data-theme="dark"] {
+  --dsh-segment-active: rgba(255, 255, 255, 0.14);
 }

@@ -6,7 +6,12 @@ use crate::settings::Language;
 
 /// Initialization script shared by every page loaded in the main webview.
 /// The boot object is the single contract between Rust and the injected shell.
-pub fn initialization_script(pinned: bool, maximized: bool, language: Language) -> String {
+pub fn initialization_script(
+    pinned: bool,
+    maximized: bool,
+    language: Language,
+    dark: bool,
+) -> String {
     let boot = json!({
         "barHeight": constants::TOP_BAR_HEIGHT,
         "title": APP_NAME,
@@ -19,29 +24,37 @@ pub fn initialization_script(pinned: bool, maximized: bool, language: Language) 
             "maximize": action::MAXIMIZE,
             "close": action::CLOSE,
             "togglePin": action::TOGGLE_PIN,
+            "theme": action::THEME,
         },
         "logoPath": logo_path(),
         "labels": i18n::labels(language),
-        "state": shell_state(pinned, maximized),
+        "state": shell_state(pinned, maximized, dark),
     });
     format!(
-        "window.__dscBoot = {boot};\n{}\n{}\n{}",
+        "window.__dscBoot = {boot};\n{}\n{}\n{}\n{}\n{}",
         include_str!("../../src/inject/icons.js"),
         include_str!("../../src/inject/shell.js"),
-        include_str!("../../src/inject/links.js")
+        include_str!("../../src/inject/links.js"),
+        include_str!("../../src/inject/focus.js"),
+        include_str!("../../src/inject/theme.js")
     )
 }
 
-pub fn update_script(pinned: bool, maximized: bool, language: Language) -> String {
-    let mut update = shell_state(pinned, maximized);
+pub fn focus_composer_script() -> &'static str {
+    include_str!("../../src/inject/focus.js")
+}
+
+pub fn update_script(pinned: bool, maximized: bool, language: Language, dark: bool) -> String {
+    let mut update = shell_state(pinned, maximized, dark);
     update["labels"] = json!(i18n::labels(language));
     format!("window.__dscShell && window.__dscShell.update({update});")
 }
 
-fn shell_state(pinned: bool, maximized: bool) -> Value {
+fn shell_state(pinned: bool, maximized: bool, dark: bool) -> Value {
     json!({
         "pinned": pinned,
         "maximized": maximized,
+        "dark": dark,
     })
 }
 
@@ -69,10 +82,13 @@ mod tests {
 
     #[test]
     fn script_contains_boot_contract() {
-        let script = initialization_script(true, false, Language::En);
+        let script = initialization_script(true, false, Language::En, true);
         assert!(script.contains("window.__dscBoot"));
         assert!(script.contains("window.__dscIcons"));
         assert!(script.contains("\"pinned\":true"));
+        assert!(script.contains("\"dark\":true"));
         assert!(script.contains("\"pinOff\":\"Pin on top\""));
+        assert!(script.contains("window.__dscFocusComposer"));
+        assert!(script.contains("data-ds-dark-theme"));
     }
 }

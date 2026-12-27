@@ -20,6 +20,7 @@ pub struct SettingsDto {
     pub autostart: bool,
     pub language: Language,
     pub labels: Labels,
+    pub dark: bool,
     pub version: String,
 }
 
@@ -32,6 +33,7 @@ fn dto(app: &AppHandle, state: &AppState) -> SettingsDto {
         autostart: settings.autostart,
         language: settings.language,
         labels: i18n::labels(settings.language).clone(),
+        dark: window::current_dark(),
         version: app.package_info().version.to_string(),
     }
 }

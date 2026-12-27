@@ -161,7 +161,7 @@ body {
 }
 #__dsc_bar svg { display: block; pointer-events: none; }`;
 
-  const state = Object.assign({ pinned: false, maximized: false }, boot.state);
+  const state = Object.assign({ pinned: false, maximized: false, dark: null }, boot.state);
   let dark = false;
   let bar = null;
   let controls = null;
@@ -240,7 +240,7 @@ body {
 
   function applyState() {
     if (!bar) return;
-    bar.classList.toggle('dsc-dark', dark);
+    bar.classList.toggle('dsc-dark', typeof state.dark === 'boolean' ? state.dark : dark);
 
     controls.pin.classList.toggle('dsc-active', Boolean(state.pinned));
     controls.pin.setAttribute('aria-pressed', String(Boolean(state.pinned)));
@@ -315,7 +315,7 @@ body {
   try {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
       dark = event.matches;
-      applyState();
+      if (state.dark == null) applyState();
     });
   } catch (_) {}
 

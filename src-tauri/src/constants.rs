@@ -26,4 +26,5 @@ pub mod action {
     pub const MAXIMIZE: &str = "maximize";
     pub const CLOSE: &str = "close";
     pub const TOGGLE_PIN: &str = "toggle-pin";
+    pub const THEME: &str = "theme";
 }

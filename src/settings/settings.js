@@ -11,6 +11,7 @@
     autostart: false,
     language: 'zh',
     labels: {},
+    dark: false,
     version: '',
   };
   let recording = false;
@@ -50,6 +51,7 @@
       autostart: Boolean(dto.autostart),
       language: dto.language === 'en' ? 'en' : 'zh',
       labels: dto.labels || {},
+      dark: Boolean(dto.dark),
       version: dto.version || '',
     };
   }
@@ -141,7 +143,12 @@
     el.urlInput.value = state.url;
   }
 
+  function applyTheme() {
+    document.documentElement.dataset.theme = state.dark ? 'dark' : 'light';
+  }
+
   function renderAll() {
+    applyTheme();
     applyLanguage();
     renderHotkey();
     renderAutostart();
@@ -363,6 +370,11 @@
     } catch (_) {}
     renderAll();
   }
+
+  window.__dscSetTheme = (dark) => {
+    state.dark = Boolean(dark);
+    applyTheme();
+  };
 
   init();
 })();

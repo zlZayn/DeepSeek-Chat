@@ -52,6 +52,12 @@ fn dispatch(app: &AppHandle, name: &str, url: &Url) {
         action::MAXIMIZE => window::toggle_maximize(app),
         action::CLOSE => window::hide(app),
         action::TOGGLE_PIN => window::toggle_pin(app),
+        action::THEME => {
+            let dark = url
+                .query_pairs()
+                .any(|(key, value)| key == "mode" && value == "dark");
+            window::apply_theme(app, dark);
+        }
         _ => {}
     }
 }
