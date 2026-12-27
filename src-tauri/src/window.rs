@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
+use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, Window, WindowBuilder,
     WindowEvent,
@@ -124,55 +124,7 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> 
                 navigation::open_in_system_browser(&url);
                 NewWindowResponse::Deny
             })
-            .on_download(move |_, event| match event {
-                DownloadEvent::Requested { destination, .. } => {
-                    if let Some(dir) = crate::downloads::configured_dir(&download_app) {
-                        if let Some(name) = destination.file_name().map(|name| name.to_os_string())
-                        {
-                            *destination = crate::downloads::unique_path(&dir, &name);
-                        }
-                    }
-                    true
-                }
-                DownloadEvent::Finished { url, path, success } => {
-                    let language = download_app.state::<AppState>().snapshot().language;
-                    let notice = if success {
-                        match path.as_ref() {
-                            Some(path) => {
-                                let name = path
-                                    .file_name()
-                                    .map(|name| name.to_string_lossy().into_owned())
-                                    .unwrap_or_default();
-                                let folder = path
-                                    .parent()
-                                    .map(|folder| folder.display().to_string())
-                                    .unwrap_or_default();
-                                crate::i18n::download_done(language, &name, &folder)
-                            }
-                            None => crate::i18n::download_done(language, "", ""),
-                        }
-                    } else {
-                        let name = url.as_str().rsplit('/').next().unwrap_or("");
-                        crate::i18n::download_failed(language, name)
-                    };
-                    if let Some(webview) = download_app.get_webview(SITE_WEBVIEW) {
-                        let script = format!(
-                            "window.__dscDownloadNotice && window.__dscDownloadNotice({});",
-                            serde_json::json!(notice)
-                        );
-                        let _ = webview.eval(script);
-                    }
-                    if success {
-                        if let Some(path) = path.as_ref() {
-                            eprintln!("downloaded: {}", path.display());
-                        }
-                    } else {
-                        eprintln!("download failed: {url}");
-                    }
-                    true
-                }
-                _ => true,
-            })
+            .on_download(move |_, event| crate::downloads::handle_event(&download_app, event))
             .on_page_load(|webview, payload| {
                 if matches!(payload.event(), PageLoadEvent::Finished) {
                     let app = webview.app_handle();

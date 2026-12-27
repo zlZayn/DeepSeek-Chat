@@ -2,9 +2,71 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Manager};
 
+use crate::constants::SITE_WEBVIEW;
+use crate::i18n;
 use crate::settings::AppState;
+
+pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
+    match event {
+        DownloadEvent::Requested { destination, .. } => {
+            if let Some(dir) = configured_dir(app) {
+                if let Some(name) = destination.file_name().map(|name| name.to_os_string()) {
+                    *destination = unique_path(&dir, &name);
+                }
+            }
+            true
+        }
+        DownloadEvent::Finished {
+            url,
+            path,
+            success,
+        } => {
+            let language = app.state::<AppState>().snapshot().language;
+            let notice = if success {
+                match path.as_ref() {
+                    Some(path) => {
+                        let name = path
+                            .file_name()
+                            .map(|name| name.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        let folder = path
+                            .parent()
+                            .map(|folder| folder.display().to_string())
+                            .unwrap_or_default();
+                        i18n::download_done(language, &name, &folder)
+                    }
+                    None => i18n::download_done(language, "", ""),
+                }
+            } else {
+                let name = url
+                    .path_segments()
+                    .and_then(|mut segments| segments.next_back())
+                    .unwrap_or("");
+                i18n::download_failed(language, name)
+            };
+            if let Some(webview) = app.get_webview(SITE_WEBVIEW) {
+                let script = format!(
+                    "window.__dscDownloadNotice && window.__dscDownloadNotice({}, {});",
+                    serde_json::json!(notice),
+                    serde_json::json!(language.html_lang())
+                );
+                let _ = webview.eval(script);
+            }
+            if success {
+                if let Some(path) = path.as_ref() {
+                    eprintln!("downloaded: {}", path.display());
+                }
+            } else {
+                eprintln!("download failed: {url}");
+            }
+            true
+        }
+        _ => true,
+    }
+}
 
 /// Directory chosen in settings, if it is still usable; otherwise `None`
 /// leaves WebView2's default destination untouched.
@@ -56,7 +118,14 @@ pub fn unique_path(dir: &Path, file_name: &OsStr) -> PathBuf {
             return candidate;
         }
     }
-    first
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or(0);
+    match &extension {
+        Some(ext) => dir.join(format!("{stem} ({stamp}).{ext}")),
+        None => dir.join(format!("{stem} ({stamp})")),
+    }
 }
 
 #[cfg(test)]
@@ -96,7 +165,17 @@ mod tests {
             unique_path(&dir, OsStr::new("report.pdf")),
             dir.join("report (1).pdf")
         );
+        fs::write(dir.join("report (1).pdf"), b"x").expect("seed duplicate");
+        assert_eq!(
+            unique_path(&dir, OsStr::new("report.pdf")),
+            dir.join("report (2).pdf")
+        );
         assert_eq!(unique_path(&dir, OsStr::new("notes")), dir.join("notes"));
+        fs::write(dir.join("notes"), b"x").expect("seed extensionless");
+        assert_eq!(
+            unique_path(&dir, OsStr::new("notes")),
+            dir.join("notes (1)")
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 }

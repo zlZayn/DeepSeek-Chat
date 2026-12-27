@@ -129,9 +129,11 @@ pub fn download_done(language: Language, name: &str, folder: &str) -> String {
     } else {
         name
     };
-    match language {
-        Language::Zh => format!("已下载 {name} 到 {folder}"),
-        Language::En => format!("Downloaded {name} to {folder}"),
+    match (language, folder.is_empty()) {
+        (Language::Zh, true) => format!("已下载 {name}"),
+        (Language::En, true) => format!("Downloaded {name}"),
+        (Language::Zh, false) => format!("已下载 {name} 到 {folder}"),
+        (Language::En, false) => format!("Downloaded {name} to {folder}"),
     }
 }
 
@@ -147,5 +149,22 @@ pub fn download_failed(language: Language, name: &str) -> String {
     match language {
         Language::Zh => format!("下载失败：{name}"),
         Language::En => format!("Download failed: {name}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn download_notices_cover_edges() {
+        assert_eq!(
+            download_done(Language::Zh, "a.pdf", "C:\\dir"),
+            "已下载 a.pdf 到 C:\\dir"
+        );
+        assert_eq!(download_done(Language::En, "a.pdf", ""), "Downloaded a.pdf");
+        assert_eq!(download_done(Language::En, "", ""), "Downloaded file");
+        assert_eq!(download_failed(Language::Zh, ""), "下载失败：文件");
+        assert_eq!(download_failed(Language::En, "a.pdf"), "Download failed: a.pdf");
     }
 }
