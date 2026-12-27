@@ -2,8 +2,8 @@
 
 继承根规则，见 [../../AGENTS.md](../../AGENTS.md)。
 
-- 中英文案只在 `i18n.rs` 维护；新增文案键需同时更新 `Labels` 与 `ZH` / `EN`。
-- 顶栏动作只通过 `constants::action` 与 `ACTION_PREFIX` 暴露，不给网页开放 IPC。
-- 主窗口状态变更必须调用 `window::sync_shell_state`，保持顶栏与配置一致。
+- 中英文案只在 `i18n.rs` 维护；新增文案键需同时更新 `Labels` 与 `ZH` / `EN`；设置页 HTML 仅保留启动首帧中文回退。
+- 顶栏动作只通过 `constants::action` 与 `ACTION_PREFIX` 暴露；站点（远程页面）不开放 IPC；capability 只声明设置页范围、未授予权限。
+- 主窗口状态变更必须调用 `window::sync_shell_state`；涉及置顶、显隐或最小化的变更还要调用 `tray::refresh`，保持托盘菜单与状态一致。
 - 不在回调主线程内创建 webview；新增窗口沿用 `settings_window.rs` 的线程处理方式。
-- 本目录改动后必跑 `cargo test --lib` 与 `npm run build` 回归。
+- 本目录改动后在仓库根跑 `cargo test-core` 与 `.\scripts\build.ps1 check` 回归。
