@@ -67,6 +67,9 @@ fn dispatch(app: &AppHandle, name: &str, url: &Url) {
         action::CLOSE => window::hide(app),
         action::TOGGLE_PIN => window::toggle_pin(app),
         action::SHELL_READY => window::sync_shell_state(app),
+        action::ZOOM_IN => window::zoom_in(app),
+        action::ZOOM_OUT => window::zoom_out(app),
+        action::ZOOM_RESET => window::zoom_reset(app),
         action::THEME => {
             let (dark, tokens) = parse_theme(url);
             window::apply_theme(app, dark, tokens);

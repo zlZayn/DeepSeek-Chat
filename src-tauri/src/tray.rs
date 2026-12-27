@@ -1,5 +1,7 @@
 use tauri::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::tray::TrayIconBuilder;
+#[cfg(not(target_os = "macos"))]
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::commands;
@@ -69,9 +71,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(APP_NAME)
         .menu(&menu)
-        .show_menu_on_left_click(false)
+        .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(on_menu_event)
         .on_tray_icon_event(|tray, event| {
+            #[cfg(not(target_os = "macos"))]
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
@@ -80,6 +83,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             {
                 window::toggle_from_tray(tray.app_handle());
             }
+            #[cfg(target_os = "macos")]
+            let _ = (tray, event);
         });
 
     if let Some(icon) = app.default_window_icon() {

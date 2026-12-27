@@ -5,11 +5,14 @@ mod geometry;
 mod hotkey;
 mod i18n;
 mod injected;
+#[cfg(target_os = "macos")]
+mod macos_menu;
 mod navigation;
 mod settings;
 mod settings_window;
 mod tray;
 mod window;
+mod window_drag;
 
 use tauri::Manager;
 use tauri_plugin_autostart::ManagerExt;
@@ -49,14 +52,27 @@ pub fn run() {
             commands::fit_settings_window,
             commands::hide_settings,
             commands::reset_settings,
+            commands::set_shortcut_recording,
+            window_drag::start_window_drag,
         ])
+        .on_menu_event(|app, event| {
+            #[cfg(target_os = "macos")]
+            match event.id().as_ref() {
+                crate::constants::MAC_MENU_SETTINGS => crate::settings_window::open(app),
+                crate::constants::MAC_MENU_HIDE => window::hide(app),
+                _ => {}
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        })
         .setup(setup)
         .build(tauri::generate_context!())
         .expect("error while building application")
-        .run(|app, event| {
-            if let tauri::RunEvent::ExitRequested { .. } = event {
-                window::save_geometry(app);
-            }
+        .run(|app, event| match event {
+            tauri::RunEvent::ExitRequested { .. } => window::save_geometry(app),
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => window::show(app),
+            _ => {}
         });
 }
 
@@ -66,6 +82,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState::new(settings.clone(), path));
 
     sync_autostart(&handle, settings.autostart);
+    #[cfg(target_os = "macos")]
+    if let Err(err) = macos_menu::install(&handle) {
+        eprintln!("failed to install macOS menu: {err}");
+    }
     tray::create(&handle)?;
 
     let launch_hidden = has_flag(std::env::args().skip(1), AUTOSTART_ARG);
@@ -83,7 +103,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 fn sync_autostart(handle: &tauri::AppHandle, enabled: bool) {
     let autolaunch = handle.autolaunch();
     if enabled {
-        // Rewrite the registry entry so it tracks the current executable path.
+        // Rewrite the login item so it tracks the current executable path.
         let _ = autolaunch.enable();
     } else if autolaunch.is_enabled().unwrap_or(false) {
         let _ = autolaunch.disable();

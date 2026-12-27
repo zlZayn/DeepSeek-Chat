@@ -22,7 +22,11 @@ static LAST_MINIMIZED: AtomicBool = AtomicBool::new(false);
 static CURRENT_DARK: AtomicBool = AtomicBool::new(false);
 static DARK_REPORTED: AtomicBool = AtomicBool::new(false);
 static THEME_TOKENS: Mutex<Option<ThemeTokens>> = Mutex::new(None);
+static ZOOM_LEVEL: Mutex<f64> = Mutex::new(1.0);
 const FOCUS_DELAY_MS: u64 = 120;
+const ZOOM_MIN: f64 = 0.5;
+const ZOOM_MAX: f64 = 3.0;
+const ZOOM_STEP: f64 = 0.1;
 
 /// Site palette forwarded to the title bar. Missing keys keep CSS fallbacks.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -117,7 +121,6 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> 
     win.add_child(
         WebviewBuilder::new(SITE_WEBVIEW, WebviewUrl::External(url))
             .initialization_script(injected::site_script())
-            .zoom_hotkeys_enabled(true)
             .disable_drag_drop_handler()
             .on_navigation(move |url| navigation::handle(&nav_app, url))
             .on_new_window(|url, _| {
@@ -129,6 +132,7 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> 
                 if matches!(payload.event(), PageLoadEvent::Finished) {
                     let app = webview.app_handle();
                     sync_shell_state(app);
+                    apply_zoom(app);
                     let focused = main_window(app)
                         .map(|win| win.is_focused().unwrap_or(false))
                         .unwrap_or(false);
@@ -341,16 +345,65 @@ pub fn minimize(app: &AppHandle) {
     }
     settings_window::hide(app);
     tray::refresh(app);
+    #[cfg(target_os = "macos")]
+    {
+        // macOS may not emit a resize event when miniaturizing.
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            tray::refresh(&handle);
+        });
+    }
 }
 
 pub fn start_drag(app: &AppHandle) {
-    let handle = app.clone();
-    // Let the navigation callback return before the native move loop starts.
-    std::thread::spawn(move || {
-        if let Some(win) = main_window(&handle) {
-            let _ = win.start_dragging();
-        }
-    });
+    #[cfg(target_os = "macos")]
+    {
+        // macOS titlebar drag uses window_drag::start_window_drag.
+        let _ = app;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let handle = app.clone();
+        // Let the navigation callback return before the native move loop starts.
+        std::thread::spawn(move || {
+            if let Some(win) = main_window(&handle) {
+                let _ = win.start_dragging();
+            }
+        });
+    }
+}
+
+pub fn zoom_in(app: &AppHandle) {
+    step_zoom(app, ZOOM_STEP);
+}
+
+pub fn zoom_out(app: &AppHandle) {
+    step_zoom(app, -ZOOM_STEP);
+}
+
+pub fn zoom_reset(app: &AppHandle) {
+    set_zoom(app, 1.0);
+}
+
+fn step_zoom(app: &AppHandle, delta: f64) {
+    let current = ZOOM_LEVEL.lock().map(|zoom| *zoom).unwrap_or(1.0);
+    set_zoom(app, current + delta);
+}
+
+fn set_zoom(app: &AppHandle, level: f64) {
+    let level = ((level.clamp(ZOOM_MIN, ZOOM_MAX)) * 100.0).round() / 100.0;
+    if let Ok(mut zoom) = ZOOM_LEVEL.lock() {
+        *zoom = level;
+    }
+    apply_zoom(app);
+}
+
+fn apply_zoom(app: &AppHandle) {
+    let level = ZOOM_LEVEL.lock().map(|zoom| *zoom).unwrap_or(1.0);
+    if let Some(site) = app.get_webview(SITE_WEBVIEW) {
+        let _ = site.set_zoom(level);
+    }
 }
 
 pub fn sync_shell_state(app: &AppHandle) {

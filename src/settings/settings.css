@@ -23,6 +23,8 @@ button,
 input {
   font: inherit;
   color: inherit;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 [hidden] {

@@ -7,6 +7,7 @@
   const LOGO_PATH = boot.logoPath || '';
   const LABELS = Object.assign({}, boot.labels || {});
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  const IS_MAC = boot.platform === 'macos';
 
   // Window control glyphs authored to match the DSH 16px, 1px-stroke product set.
   const CUSTOM_ICONS = {
@@ -180,7 +181,18 @@
     if (event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest('button')) return;
     event.preventDefault();
-    run(event.detail === 2 ? 'maximize' : 'drag');
+    if (event.detail === 2) {
+      run('maximize');
+      return;
+    }
+    if (IS_MAC) {
+      try {
+        const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+        if (invoke) void invoke('start_window_drag').catch(() => {});
+      } catch (_) {}
+      return;
+    }
+    run('drag');
   }
 
   function mount() {
@@ -202,21 +214,28 @@
       maximize: makeButton('dsc-maximize', 'maximize', 'maximize'),
       close: makeButton('dsc-close', 'close', 'close'),
     };
-    const separator = document.createElement('span');
-    separator.id = '__dsc_sep';
-
     const actions = document.createElement('div');
     actions.id = '__dsc_actions';
-    actions.append(
-      controls.pin,
-      controls.settings,
-      separator,
-      controls.minimize,
-      controls.maximize,
-      controls.close,
-    );
-
-    bar.replaceChildren(brand, actions);
+    if (IS_MAC) {
+      const traffic = document.createElement('div');
+      traffic.id = '__dsc_traffic';
+      traffic.append(controls.close, controls.minimize, controls.maximize);
+      actions.append(controls.pin, controls.settings);
+      bar.classList.add('dsc-mac');
+      bar.replaceChildren(traffic, brand, actions);
+    } else {
+      const separator = document.createElement('span');
+      separator.id = '__dsc_sep';
+      actions.append(
+        controls.pin,
+        controls.settings,
+        separator,
+        controls.minimize,
+        controls.maximize,
+        controls.close,
+      );
+      bar.replaceChildren(brand, actions);
+    }
     bar.addEventListener('mousedown', onBarMouseDown);
     applyState();
     run('ready');

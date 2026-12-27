@@ -5,20 +5,25 @@ use crate::i18n;
 use crate::settings::Language;
 use crate::window::ThemeTokens;
 
-/// Script injected into the site webview: sentinel protocol, focus helper and theme report only.
+/// Scripts injected into the site webview: sentinel protocol, focus, downloads, zoom and theme.
 pub fn site_script() -> String {
     let boot = json!({
+        "platform": std::env::consts::OS,
         "actionBase": ACTION_PREFIX,
         "actions": {
             "openExternal": action::OPEN_EXTERNAL,
             "theme": action::THEME,
+            "zoomIn": action::ZOOM_IN,
+            "zoomOut": action::ZOOM_OUT,
+            "zoomReset": action::ZOOM_RESET,
         },
     });
     format!(
-        "window.__dscBoot = {boot};\n{}\n{}\n{}\n{}",
+        "window.__dscBoot = {boot};\n{}\n{}\n{}\n{}\n{}",
         include_str!("../../src/inject/links.js"),
         include_str!("../../src/inject/focus.js"),
         include_str!("../../src/inject/download.js"),
+        include_str!("../../src/inject/zoom.js"),
         include_str!("../../src/inject/theme.js"),
     )
 }
@@ -34,6 +39,7 @@ pub fn titlebar_boot(
     let boot = json!({
         "title": APP_NAME,
         "lang": language.html_lang(),
+        "platform": std::env::consts::OS,
         "actionBase": ACTION_PREFIX,
         "actions": {
             "openSettings": action::OPEN_SETTINGS,
@@ -110,6 +116,8 @@ mod tests {
         let script = site_script();
         assert!(script.contains("window.__dscBoot"));
         assert!(script.contains("\"openExternal\":\"open-external\""));
+        assert!(script.contains("\"zoomIn\":\"zoom-in\""));
+        assert!(script.contains("\"platform\":\""));
         assert!(script.contains("window.__dscFocusComposer"));
         assert!(script.contains("window.__dscDownloadNotice"));
         assert!(script.contains("data-ds-dark-theme"));
@@ -126,6 +134,7 @@ mod tests {
         assert!(boot.contains("\"openSettings\":\"open-settings\""));
         assert!(boot.contains("\"ready\":\"shell-ready\""));
         assert!(boot.contains("\"lang\":\"en\""));
+        assert!(boot.contains("\"platform\":\""));
         for key in ["drag", "minimize", "maximize", "close", "togglePin"] {
             assert!(boot.contains(&format!("\"{key}\":")));
         }

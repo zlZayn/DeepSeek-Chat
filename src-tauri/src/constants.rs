@@ -21,6 +21,11 @@ pub const SETTINGS_HEIGHT: f64 = 590.0;
 
 pub const ACTION_PREFIX: &str = "/__dsc_action__/";
 
+#[cfg(target_os = "macos")]
+pub const MAC_MENU_SETTINGS: &str = "mac-open-settings";
+#[cfg(target_os = "macos")]
+pub const MAC_MENU_HIDE: &str = "mac-hide-window";
+
 pub mod action {
     pub const OPEN_SETTINGS: &str = "open-settings";
     pub const OPEN_EXTERNAL: &str = "open-external";
@@ -31,4 +36,7 @@ pub mod action {
     pub const TOGGLE_PIN: &str = "toggle-pin";
     pub const THEME: &str = "theme";
     pub const SHELL_READY: &str = "shell-ready";
+    pub const ZOOM_IN: &str = "zoom-in";
+    pub const ZOOM_OUT: &str = "zoom-out";
+    pub const ZOOM_RESET: &str = "zoom-reset";
 }

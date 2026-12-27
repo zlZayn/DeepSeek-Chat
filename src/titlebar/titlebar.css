@@ -63,6 +63,37 @@ html, body {
 
 #__dsc_actions { flex: none; display: flex; align-items: stretch; }
 
+#__dsc_traffic { flex: none; display: none; align-items: stretch; padding-left: 8px; }
+
+#__dsc_bar.dsc-mac #__dsc_traffic { display: flex; }
+
+#__dsc_bar.dsc-mac #__dsc_traffic button { width: 32px; background: transparent; }
+
+#__dsc_bar.dsc-mac #__dsc_traffic button svg { display: none; }
+
+#__dsc_bar.dsc-mac #__dsc_traffic button::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+}
+
+#__dsc_bar.dsc-mac #__dsc_traffic .dsc-close::before { background: #ff5f57; }
+
+#__dsc_bar.dsc-mac #__dsc_traffic .dsc-minimize::before { background: #febc2e; }
+
+#__dsc_bar.dsc-mac #__dsc_traffic .dsc-maximize::before { background: #28c840; }
+
+#__dsc_bar.dsc-mac #__dsc_traffic button:hover {
+  background: transparent;
+  color: inherit;
+}
+
+#__dsc_bar.dsc-mac #__dsc_traffic button:hover::before { filter: brightness(0.92); }
+
+#__dsc_bar.dsc-mac #__dsc_brand { padding-left: 4px; }
+
 #__dsc_bar button {
   appearance: none;
   -webkit-appearance: none;

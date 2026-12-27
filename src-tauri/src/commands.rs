@@ -23,6 +23,7 @@ pub struct SettingsDto {
     pub autostart: bool,
     pub language: Language,
     pub html_lang: String,
+    pub platform: String,
     pub labels: Labels,
     pub dark: bool,
     pub version: String,
@@ -44,6 +45,7 @@ fn dto(app: &AppHandle, state: &AppState) -> SettingsDto {
         autostart: settings.autostart,
         language: settings.language,
         html_lang: settings.language.html_lang().to_string(),
+        platform: std::env::consts::OS.to_string(),
         labels: i18n::labels(settings.language).clone(),
         dark: window::current_dark(),
         version: app.package_info().version.to_string(),
@@ -112,6 +114,10 @@ pub fn set_language(
     state.update(|settings| settings.language = language);
     tray::refresh(&app);
     window::sync_shell_state(&app);
+    #[cfg(target_os = "macos")]
+    if let Err(err) = crate::macos_menu::install(&app) {
+        eprintln!("failed to refresh macOS menu: {err}");
+    }
     Ok(dto(&app, &state))
 }
 
@@ -159,6 +165,14 @@ pub fn hide_settings(app: AppHandle) {
 }
 
 #[tauri::command]
+pub fn set_shortcut_recording(app: AppHandle, active: bool) {
+    #[cfg(target_os = "macos")]
+    crate::macos_menu::set_recording(&app, active);
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, active);
+}
+
+#[tauri::command]
 pub fn reset_settings(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -198,6 +212,7 @@ mod tests {
             autostart: false,
             language: Language::Zh,
             html_lang: "zh-CN".into(),
+            platform: std::env::consts::OS.into(),
             labels: i18n::labels(Language::Zh).clone(),
             dark: false,
             version: "1.2.0".into(),
@@ -208,5 +223,6 @@ mod tests {
         assert!(value.get("download_dir").is_none());
         assert!(value["labels"]["downloadDir"].is_string());
         assert_eq!(value["htmlLang"], "zh-CN");
+        assert_eq!(value["platform"], std::env::consts::OS);
     }
 }

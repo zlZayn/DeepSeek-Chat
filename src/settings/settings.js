@@ -10,6 +10,7 @@
     autostart: false,
     language: 'zh',
     htmlLang: 'zh-CN',
+    platform: '',
     labels: {},
     dark: false,
     version: '',
@@ -82,6 +83,7 @@
       autostart: Boolean(dto.autostart),
       language,
       htmlLang,
+      platform: typeof dto.platform === 'string' ? dto.platform : '',
       labels: dto.labels || {},
       dark: Boolean(dto.dark),
       version: dto.version || '',
@@ -96,7 +98,26 @@
   }
 
   function hide() {
+    stopRecording();
     invoke('hide_settings').catch(() => {});
+  }
+
+  function isMac() {
+    if (state.platform) return state.platform === 'macos';
+    return /Mac/i.test((navigator && navigator.platform) || '');
+  }
+
+  function displayHotkey(value) {
+    if (!isMac()) return value;
+    const glyphs = { Command: '⌘', Ctrl: '⌃', Option: '⌥', Shift: '⇧' };
+    return value
+      .split('+')
+      .map((part) => glyphs[part] || part)
+      .join('');
+  }
+
+  function setShortcutRecording(active) {
+    invoke('set_shortcut_recording', { active }).catch(() => {});
   }
 
   function showToast(key) {
@@ -222,7 +243,7 @@
     if (recording) {
       text = labelText('shortcutRecording') || 'Press shortcut…';
     } else if (state.hotkey) {
-      text = state.hotkey;
+      text = displayHotkey(state.hotkey);
     } else {
       text = labelText('shortcutUnset') || 'Not set';
     }
@@ -291,6 +312,7 @@
   function startRecording() {
     if (recording) return;
     recording = true;
+    setShortcutRecording(true);
     setHotkeyError('');
     renderHotkey();
     recordingListeners(true);
@@ -299,6 +321,7 @@
   function stopRecording() {
     if (!recording) return;
     recording = false;
+    setShortcutRecording(false);
     recordingListeners(false);
     renderHotkey();
   }
@@ -319,6 +342,7 @@
   function submitHotkey(accelerator) {
     recordingListeners(false);
     recording = false;
+    setShortcutRecording(false);
     invoke('set_hotkey', { accelerator })
       .then((dto) => {
         applyDto(dto);
@@ -348,9 +372,11 @@
       setHotkeyError('shortcutUnsupported');
       return;
     }
+    const mac = isMac();
     const mods = [
+      mac && event.metaKey && 'Command',
       event.ctrlKey && 'Ctrl',
-      event.altKey && 'Alt',
+      event.altKey && (mac ? 'Option' : 'Alt'),
       event.shiftKey && 'Shift',
     ].filter(Boolean);
     if (mods.length === 0) {
@@ -654,6 +680,7 @@
   };
 
   window.__dscRefresh = () => {
+    stopRecording();
     invoke('get_settings')
       .then((dto) => {
         applyDto(dto);

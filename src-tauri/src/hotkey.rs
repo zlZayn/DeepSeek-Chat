@@ -57,3 +57,22 @@ pub fn replace(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_command_and_option_modifiers() {
+        for accelerator in [
+            "Ctrl+Alt+K",
+            "Command+K",
+            "Command+Shift+K",
+            "Command+Option+Space",
+            "Command+,",
+        ] {
+            assert_eq!(validate(accelerator), Ok(()), "{accelerator}");
+        }
+        assert_eq!(validate("NotAKey"), Err(Error::Invalid));
+    }
+}

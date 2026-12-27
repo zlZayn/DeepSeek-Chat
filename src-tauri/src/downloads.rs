@@ -1,6 +1,7 @@
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Manager};
@@ -9,9 +10,11 @@ use crate::constants::SITE_WEBVIEW;
 use crate::i18n;
 use crate::settings::AppState;
 
+static PENDING_DESTINATIONS: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
+
 pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
     match event {
-        DownloadEvent::Requested { destination, .. } => {
+        DownloadEvent::Requested { url, destination } => {
             let dir = configured_dir(app).or_else(|| {
                 destination
                     .parent()
@@ -24,6 +27,7 @@ pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
             ) {
                 *destination = unique_path(&dir, &name);
             }
+            remember_destination(url.as_str(), destination);
             true
         }
         DownloadEvent::Finished {
@@ -31,6 +35,8 @@ pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
             path,
             success,
         } => {
+            let tracked = take_destination(url.as_str());
+            let path = path.or(tracked);
             let language = app.state::<AppState>().snapshot().language;
             let notice = if success {
                 match path.as_ref() {
@@ -73,6 +79,22 @@ pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
         }
         _ => true,
     }
+}
+
+fn remember_destination(url: &str, path: &Path) {
+    if let Ok(mut pending) = PENDING_DESTINATIONS.lock() {
+        pending.retain(|(key, _)| key != url);
+        pending.push((url.to_string(), path.to_path_buf()));
+        if pending.len() > 32 {
+            pending.remove(0);
+        }
+    }
+}
+
+fn take_destination(url: &str) -> Option<PathBuf> {
+    let mut pending = PENDING_DESTINATIONS.lock().ok()?;
+    let index = pending.iter().position(|(key, _)| key == url)?;
+    Some(pending.remove(index).1)
 }
 
 /// Directory chosen in settings, if it is still usable; otherwise `None`

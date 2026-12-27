@@ -82,16 +82,26 @@ fn open_impl(app: &AppHandle, from_gear: bool) {
     REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
 
     let handle = app.clone();
-    // Creating a webview from the main thread inside callbacks can deadlock on Windows.
-    std::thread::spawn(move || {
-        if WANTED.load(Ordering::SeqCst) && handle.get_window(SETTINGS_WINDOW).is_none() {
-            match create(&handle) {
-                Ok(()) => spawn_reveal_fallback(handle.clone()),
-                Err(err) => eprintln!("failed to open settings window: {err}"),
-            }
+    #[cfg(target_os = "windows")]
+    {
+        // Creating a webview from the main thread inside callbacks can deadlock on Windows.
+        std::thread::spawn(move || create_if_wanted(&handle));
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        // macOS can only create windows on the main thread.
+        let _ = app.run_on_main_thread(move || create_if_wanted(&handle));
+    }
+}
+
+fn create_if_wanted(handle: &AppHandle) {
+    if WANTED.load(Ordering::SeqCst) && handle.get_window(SETTINGS_WINDOW).is_none() {
+        match create(handle) {
+            Ok(()) => spawn_reveal_fallback(handle.clone()),
+            Err(err) => eprintln!("failed to open settings window: {err}"),
         }
-        OPENING.store(false, Ordering::SeqCst);
-    });
+    }
+    OPENING.store(false, Ordering::SeqCst);
 }
 
 fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -142,6 +152,8 @@ pub fn hide(app: &AppHandle) {
     if let Some(win) = app.get_window(SETTINGS_WINDOW) {
         let _ = win.hide();
     }
+    #[cfg(target_os = "macos")]
+    crate::macos_menu::ensure_installed(app);
 }
 
 pub fn sync_theme(app: &AppHandle) {
@@ -207,6 +219,16 @@ fn apply_layout(app: &AppHandle, win: &Window, height_css: f64) -> Result<(), St
     };
     let center_x = inner_pos.x as f64 + inner_size.width as f64 / 2.0;
     let center_y = inner_pos.y as f64 + inner_size.height as f64 / 2.0;
+    #[cfg(target_os = "macos")]
+    let (center_x, center_y) = {
+        // tao expects logical points for monitor_from_point on macOS.
+        let window_scale = main.scale_factor().unwrap_or(1.0);
+        if window_scale > 0.0 {
+            (center_x / window_scale, center_y / window_scale)
+        } else {
+            (center_x, center_y)
+        }
+    };
     let monitor = main
         .monitor_from_point(center_x, center_y)
         .ok()
