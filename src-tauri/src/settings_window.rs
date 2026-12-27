@@ -1,7 +1,6 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
@@ -17,19 +16,45 @@ static OPENING: AtomicBool = AtomicBool::new(false);
 static PRESENTED: AtomicBool = AtomicBool::new(false);
 static WANTED: AtomicBool = AtomicBool::new(false);
 static REVEAL: AtomicU64 = AtomicU64::new(0);
+static REFIT: AtomicBool = AtomicBool::new(false);
 static BLUR_HIDDEN: Mutex<Option<Instant>> = Mutex::new(None);
+static CONTENT_HEIGHT: Mutex<f64> = Mutex::new(0.0);
 const REVEAL_FALLBACK_MS: u64 = 1500;
 const BLUR_HIDE_DELAY_MS: u64 = 160;
-const REOPEN_GUARD_MS: u64 = 300;
+const GEAR_REOPEN_GUARD_MS: u64 = 150;
 const POPOVER_MARGIN: f64 = 10.0;
-const POPOVER_GAP: f64 = 6.0;
-const MIN_SIDE: f64 = 360.0;
-const MAX_WIDTH: f64 = 800.0;
+const MIN_HEIGHT: f64 = 360.0;
 const MAX_HEIGHT: f64 = 1200.0;
-const MIN_SCALE: f64 = 0.5;
-const MAX_SCALE: f64 = 4.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct WorkArea {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PopoverGeometry {
+    width: u32,
+    height: u32,
+    x: i32,
+    y: i32,
+}
+
+pub fn is_open() -> bool {
+    WANTED.load(Ordering::SeqCst)
+}
 
 pub fn open(app: &AppHandle) {
+    open_impl(app, false);
+}
+
+pub fn toggle_from_gear(app: &AppHandle) {
+    open_impl(app, true);
+}
+
+fn open_impl(app: &AppHandle, from_gear: bool) {
     window::ensure_visible(app);
     if window::main_window(app).is_none() {
         return;
@@ -40,12 +65,7 @@ pub fn open(app: &AppHandle) {
             hide(app);
             return;
         }
-        let just_blurred = BLUR_HIDDEN
-            .lock()
-            .ok()
-            .and_then(|at| *at)
-            .is_some_and(|at| at.elapsed() < Duration::from_millis(REOPEN_GUARD_MS));
-        if just_blurred {
+        if from_gear && blurred_recently() {
             clear_blur_mark();
             return;
         }
@@ -78,6 +98,9 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     };
     PRESENTED.store(false, Ordering::SeqCst);
+    if let Ok(mut height) = CONTENT_HEIGHT.lock() {
+        *height = 0.0;
+    }
     let win = WindowBuilder::new(app, SETTINGS_WINDOW)
         .title(APP_NAME)
         .inner_size(SETTINGS_WIDTH, SETTINGS_HEIGHT)
@@ -99,6 +122,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
             hide(&handle);
         }
         WindowEvent::Resized(_) => sync_webview(&handle),
+        WindowEvent::ScaleFactorChanged { .. } => refit(&handle),
         _ => {}
     });
     win.add_child(
@@ -130,34 +154,24 @@ pub fn sync_theme(app: &AppHandle) {
 }
 
 /// Resize and show the popover using the page-reported height in CSS pixels.
-pub fn fit(app: &AppHandle, height: f64, scale: f64) -> Result<(), String> {
+pub fn fit(app: &AppHandle, height: f64, _scale: f64) -> Result<(), String> {
     let win = app
         .get_window(SETTINGS_WINDOW)
         .ok_or_else(|| "settings window not found".to_string())?;
-    let scale = if scale.is_finite() && (MIN_SCALE..=MAX_SCALE).contains(&scale) {
-        scale
-    } else {
-        win.scale_factor().map_err(|err| err.to_string())?
-    };
-    let height = height.clamp(MIN_SIDE, MAX_HEIGHT);
-    let width = (SETTINGS_WIDTH.clamp(MIN_SIDE, MAX_WIDTH) * scale).round() as u32;
-    let height_px = (height * scale).round() as u32;
-
-    win.set_size(PhysicalSize::new(width, height_px))
-        .map_err(|err| err.to_string())?;
-    sync_webview(app);
-    place(app, &win);
-    let main_visible = window::main_window(app)
-        .map(|main| main.is_visible().unwrap_or(false))
-        .unwrap_or(false);
-    if !win.is_visible().unwrap_or(false) && WANTED.load(Ordering::SeqCst) && main_visible {
+    let height = height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+    if let Ok(mut stored) = CONTENT_HEIGHT.lock() {
+        *stored = height;
+    }
+    apply_layout(app, &win, height)?;
+    if !win.is_visible().unwrap_or(false) && WANTED.load(Ordering::SeqCst) && main_visible(app) {
         present(app, &win);
     }
     Ok(())
 }
 
 fn reveal(app: &AppHandle, win: &Window) {
-    place(app, win);
+    let height = stored_height();
+    let _ = apply_layout(app, win, height);
     present(app, win);
     if let Some(webview) = app.get_webview(SETTINGS_WINDOW) {
         let _ = webview.eval("window.__dscRefresh && window.__dscRefresh();");
@@ -173,50 +187,154 @@ fn present(app: &AppHandle, win: &Window) {
     }
 }
 
-/// Anchor the popover below the title bar at the window's right edge, clamped on screen.
-fn place(app: &AppHandle, win: &Window) {
-    let Some(main) = window::main_window(app) else {
-        return;
-    };
-    let (Ok(scale), Ok(size), Ok(position), Ok(main_size)) = (
-        main.scale_factor(),
-        win.inner_size(),
-        main.outer_position(),
-        main.outer_size(),
-    ) else {
-        return;
-    };
-    let bar = (TOP_BAR_HEIGHT as f64 * scale).round() as i32;
-    let margin = (POPOVER_MARGIN * scale).round() as i32;
-    let gap = (POPOVER_GAP * scale).round() as i32;
-    let mut x = position.x + main_size.width as i32 - size.width as i32 - margin;
-    let mut y = position.y + bar + gap;
+fn main_visible(app: &AppHandle) -> bool {
+    window::main_window(app)
+        .map(|main| main.is_visible().unwrap_or(false) && !main.is_minimized().unwrap_or(false))
+        .unwrap_or(false)
+}
 
-    if let Ok(Some(monitor)) = main.current_monitor() {
-        let area = monitor.work_area();
-        let left = area.position.x;
-        let top = area.position.y;
-        let right = left + area.size.width as i32 - size.width as i32;
-        let bottom = top + area.size.height as i32 - size.height as i32;
-        x = x.clamp(left, right.max(left));
-        y = y.clamp(top, bottom.max(top));
+fn apply_layout(app: &AppHandle, win: &Window, height_css: f64) -> Result<(), String> {
+    let Some(main) = window::main_window(app) else {
+        return Ok(());
+    };
+    let (Ok(inner_pos), Ok(inner_size)) = (main.inner_position(), main.inner_size()) else {
+        return Ok(());
+    };
+    let center_x = inner_pos.x as f64 + inner_size.width as f64 / 2.0;
+    let center_y = inner_pos.y as f64 + inner_size.height as f64 / 2.0;
+    let monitor = main
+        .monitor_from_point(center_x, center_y)
+        .ok()
+        .flatten()
+        .or_else(|| main.current_monitor().ok().flatten());
+    let Some(monitor) = monitor else {
+        return Ok(());
+    };
+    let scale = monitor.scale_factor();
+    if !scale.is_finite() || scale <= 0.0 {
+        return Ok(());
     }
-    let _ = win.set_position(PhysicalPosition::new(x, y));
+    let area = monitor.work_area();
+    let work = WorkArea {
+        x: area.position.x,
+        y: area.position.y,
+        width: area.size.width,
+        height: area.size.height,
+    };
+
+    // Land on the target monitor first so DPI-dependent window offsets match it.
+    if (win.scale_factor().unwrap_or(scale) - scale).abs() > 0.001 {
+        let rough = PhysicalPosition::new(
+            work.x + (work.width / 2) as i32,
+            work.y + (work.height / 2) as i32,
+        );
+        let _ = win.set_position(rough);
+    }
+    let offset = match (win.outer_size(), win.inner_size()) {
+        (Ok(outer), Ok(inner)) => (
+            (outer.width as i32 - inner.width as i32).max(0),
+            (outer.height as i32 - inner.height as i32).max(0),
+        ),
+        _ => (0, 0),
+    };
+    let geometry = compute_popover(
+        height_css,
+        scale,
+        work,
+        (inner_pos.x, inner_pos.y, inner_size.width, inner_size.height),
+        offset,
+    );
+    win.set_size(PhysicalSize::new(geometry.width, geometry.height))
+        .map_err(|err| err.to_string())?;
+    sync_webview_px(app, geometry.width, geometry.height);
+    win.set_position(PhysicalPosition::new(geometry.x, geometry.y))
+        .map_err(|err| err.to_string())?;
+    Ok(())
+}
+
+/// Center on the main window's content area (below the title bar) and keep
+/// the whole popover inside the monitor work area.
+fn compute_popover(
+    content_height: f64,
+    scale: f64,
+    work: WorkArea,
+    main_inner: (i32, i32, u32, u32),
+    offset: (i32, i32),
+) -> PopoverGeometry {
+    let margin = (POPOVER_MARGIN * scale).round() as i32;
+    let (offset_w, offset_h) = offset;
+    let avail_w = (work.width as i32 - 2 * margin - offset_w).max(1);
+    let avail_h = (work.height as i32 - 2 * margin - offset_h).max(1);
+
+    let width = ((SETTINGS_WIDTH * scale).round() as i32)
+        .clamp(1, avail_w) as u32;
+    let height = ((content_height.clamp(MIN_HEIGHT, MAX_HEIGHT) * scale).round() as i32)
+        .clamp(1, avail_h) as u32;
+    let outer_w = width as i32 + offset_w;
+    let outer_h = height as i32 + offset_h;
+
+    let (main_x, main_y, main_w, main_h) = main_inner;
+    let bar = (TOP_BAR_HEIGHT as f64 * scale).round() as i32;
+    let content_top = main_y + bar.min(main_h as i32);
+    let content_h = (main_h as i32 - bar).max(0);
+    let mut x = main_x + (main_w as i32 - outer_w) / 2;
+    let mut y = content_top + (content_h - outer_h) / 2;
+
+    let min_x = work.x + margin;
+    let max_x = (work.x + work.width as i32 - margin - outer_w).max(min_x);
+    x = x.clamp(min_x, max_x);
+    let min_y = work.y + margin;
+    let max_y = (work.y + work.height as i32 - margin - outer_h).max(min_y);
+    y = y.clamp(min_y, max_y);
+    let floor = content_top.min(max_y);
+    if floor > min_y {
+        y = y.max(floor);
+    }
+
+    PopoverGeometry {
+        width,
+        height,
+        x,
+        y,
+    }
 }
 
 fn sync_webview(app: &AppHandle) {
     let Some(win) = app.get_window(SETTINGS_WINDOW) else {
         return;
     };
-    let (Ok(scale), Ok(size)) = (win.scale_factor(), win.inner_size()) else {
+    let Ok(size) = win.inner_size() else {
         return;
     };
-    if let Some(webview) = app.get_webview(SETTINGS_WINDOW) {
-        let _ = webview.set_size(LogicalSize::new(
-            size.width as f64 / scale,
-            size.height as f64 / scale,
-        ));
+    if size.width > 0 && size.height > 0 {
+        sync_webview_px(app, size.width, size.height);
     }
+}
+
+fn sync_webview_px(app: &AppHandle, width: u32, height: u32) {
+    if let Some(webview) = app.get_webview(SETTINGS_WINDOW) {
+        let _ = webview.set_size(PhysicalSize::new(width, height));
+    }
+}
+
+fn refit(app: &AppHandle) {
+    if REFIT.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if let Some(win) = app.get_window(SETTINGS_WINDOW) {
+        let height = stored_height();
+        let _ = apply_layout(app, &win, height);
+    }
+    REFIT.store(false, Ordering::SeqCst);
+}
+
+fn stored_height() -> f64 {
+    CONTENT_HEIGHT
+        .lock()
+        .ok()
+        .map(|height| *height)
+        .filter(|height| *height > 0.0)
+        .unwrap_or(SETTINGS_HEIGHT)
 }
 
 fn schedule_blur_hide(app: AppHandle) {
@@ -239,6 +357,20 @@ fn schedule_blur_hide(app: AppHandle) {
     });
 }
 
+fn blurred_recently() -> bool {
+    BLUR_HIDDEN
+        .lock()
+        .ok()
+        .and_then(|at| *at)
+        .is_some_and(|at| at.elapsed() < Duration::from_millis(GEAR_REOPEN_GUARD_MS))
+}
+
+fn clear_blur_mark() {
+    if let Ok(mut at) = BLUR_HIDDEN.lock() {
+        *at = None;
+    }
+}
+
 fn spawn_reveal_fallback(handle: AppHandle) {
     // Show the popover even if the page fails to report its fitted size.
     std::thread::spawn(move || {
@@ -246,22 +378,85 @@ fn spawn_reveal_fallback(handle: AppHandle) {
         let Some(win) = handle.get_window(SETTINGS_WINDOW) else {
             return;
         };
-        let main_visible = window::main_window(&handle)
-            .map(|main| main.is_visible().unwrap_or(false))
-            .unwrap_or(false);
-        if main_visible
+        if main_visible(&handle)
             && WANTED.load(Ordering::SeqCst)
             && !PRESENTED.load(Ordering::SeqCst)
             && !win.is_visible().unwrap_or(true)
         {
-            place(&handle, &win);
+            let height = stored_height();
+            let _ = apply_layout(&handle, &win, height);
             present(&handle, &win);
         }
     });
 }
 
-fn clear_blur_mark() {
-    if let Ok(mut at) = BLUR_HIDDEN.lock() {
-        *at = None;
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn work(x: i32, y: i32, width: u32, height: u32) -> WorkArea {
+        WorkArea {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    #[test]
+    fn centers_on_main_content_area() {
+        let layout = compute_popover(
+            517.0,
+            1.0,
+            work(0, 0, 1920, 1040),
+            (100, 100, 1100, 878),
+            (0, 0),
+        );
+        assert_eq!(layout.width, 480);
+        assert_eq!(layout.height, 517);
+        assert_eq!(layout.x, 410);
+        assert_eq!(layout.y, 299);
+    }
+
+    #[test]
+    fn shrinks_to_fit_small_work_area() {
+        let layout = compute_popover(
+            590.0,
+            1.5,
+            work(0, 0, 1366, 728),
+            (0, 0, 1366, 728),
+            (16, 16),
+        );
+        let margin = (POPOVER_MARGIN * 1.5).round() as i32;
+        assert!(layout.x >= margin);
+        assert!(layout.y >= margin);
+        assert!(layout.x + layout.width as i32 + 16 <= 1366 - margin);
+        assert!(layout.y + layout.height as i32 + 16 <= 728 - margin);
+    }
+
+    #[test]
+    fn keeps_inside_negative_origin_monitor() {
+        let layout = compute_popover(
+            517.0,
+            1.0,
+            work(-1920, 0, 1920, 1040),
+            (-1500, 100, 1100, 878),
+            (0, 0),
+        );
+        assert_eq!(layout.x, -1500 + (1100 - 480) / 2);
+        assert!(layout.y >= 10);
+        assert!(layout.y + layout.height as i32 <= 1030);
+    }
+
+    #[test]
+    fn avoids_covering_title_bar_when_space_allows() {
+        let layout = compute_popover(
+            517.0,
+            1.0,
+            work(0, 0, 1920, 1040),
+            (100, 100, 480, 420),
+            (0, 0),
+        );
+        assert_eq!(layout.y, 138);
     }
 }
