@@ -29,6 +29,8 @@ npm run build
 
 Skip the `cargo fetch` line when dependencies are already cached. Use `.\scripts\build.ps1 check|test|dev|exe|bundle` for the other tasks; `npm run tauri` exposes the raw Tauri CLI as an escape hatch.
 
+GitHub Actions runs JavaScript syntax checks and Rust unit tests on pushes to `main`, pull requests, and manual dispatch (`.github/workflows/ci.yml`).
+
 `bundle` builds with LTO and creates the NSIS installer under Cargo's target directory, at `release/bundle/nsis/` (by default `src-tauri/target/`; if `CARGO_TARGET_DIR` is set, under that directory). It copies the installer for the current version to `dist/` in the repository root and prints its SHA-256; older installers already in `dist/` are listed but left untouched.
 
 ## Stack
