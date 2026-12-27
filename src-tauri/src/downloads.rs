@@ -129,7 +129,7 @@ pub fn validate_dir(raw: &str) -> Result<PathBuf, ()> {
     Ok(dir)
 }
 
-/// Avoid overwriting an existing file; WebView2 replaces it by default.
+/// Avoid overwriting an existing file; WebView default naming differs across platforms.
 pub fn unique_path(dir: &Path, file_name: &OsStr) -> PathBuf {
     let first = dir.join(file_name);
     if !first.exists() {

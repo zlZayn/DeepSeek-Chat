@@ -1,23 +1,26 @@
 # DeepSeek Chat — 维护索引
 
 ## 全局规则
-- 架构与不变约束见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；支持 Windows 11（WebView2）与 macOS 13.2+（WKWebView）。
-- 界面文案只维护在 `src-tauri/src/i18n.rs`，覆盖 10 种语言，托盘、顶栏、设置页由后端下发；`htmlLang` 来自后端；设置页 HTML 仅作启动首帧中文回退；快捷键修饰键提示按平台区分 Command/Option 或 Ctrl/Alt。
-- 版本号只维护在 `src-tauri/Cargo.toml`，遵循 SemVer；其余配置继承。
-- 深浅色以目标网站为唯一来源；顶栏与设置窗自动跟随，不新增主题设置项。
-- 主窗口动作只经哨兵导航协议；例外是 macOS 顶栏拖拽调用应用命令 `start_window_drag`（`window_drag.rs` 在主线程用当前或合成的左键按下事件启动 AppKit 拖动，远程站点无法调用应用命令）；capability 只声明 `settings` 窗口且权限为空，站点不授予 Tauri 权限。
-- 页面缩放只经哨兵 `zoom-in` / `zoom-out` / `zoom-reset`（0.5–3.0、步进 0.1，页面加载后重新应用），不给站点授予缩放权限。
-- 下载经 Tauri `on_download` 接管：`download_dir` 可用时保存到该目录，否则保留 WebView2 / WKWebView 默认下载位置；保存目标目录内同名文件加 ` (n)`；`Requested` 阶段记录目标路径，`Finished` 阶段在 macOS 无 `path` 时回退用它生成提示。
+- 架构与不变约束见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；支持 Windows 11（WebView2）与 macOS 13.2+（WKWebView）；Linux 仅保留构建脚本分支，尚未适配。
+- 界面文案只在 `src-tauri/src/i18n.rs` 维护（10 种语言、按平台区分的提示），托盘、顶栏、设置页由后端下发；`htmlLang` 来自后端；设置页 HTML 仅作启动首帧中文回退；快捷键提示按平台区分 Command/Option 或 Ctrl/Alt。
+- 版本号只维护在 `src-tauri/Cargo.toml`，遵循 SemVer。
+- 深浅色以目标网站为唯一来源；顶栏与设置 popover 自动跟随，不新增主题设置项。
+- 站点不授予任何 Tauri 权限；`settings` capability 权限为空。主窗口动作只经哨兵导航，唯一例外是 macOS 顶栏拖拽的本地应用命令 `start_window_drag`（远程站点无法调用应用命令）。
+- 页面缩放只经哨兵 `zoom-in` / `zoom-out` / `zoom-reset`，不启用 `zoom_hotkeys_enabled`，不向站点授予缩放权限。
+- 下载经 Tauri `on_download` 接管：目标目录同名文件加 ` (n)`，`Requested` 阶段记录目标路径，供 macOS `Finished.path=None` 时回退。规则与边界见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 - 提交信息按 `type(scope): summary`，例如 `docs(readme): add disclaimer`。
-- 模块索引与变更路由见 [src-tauri/src/README.md](src-tauri/src/README.md)。
 
 ## 常用命令
-- `node scripts/build.mjs check|test|dev|exe|bundle|check-js`：跨平台构建入口，固定从仓库根执行并检查 cargo / Tauri CLI；`bundle` 启用 LTO，按平台打 Windows NSIS、macOS app+dmg、Linux appimage，自动将当前版本归档到 `dist/` 并打印 SHA256（旧产物只提示不删）；macOS 未设 `APPLE_SIGNING_IDENTITY` 时使用 ad-hoc `-`。
-- `npm run check|test|dev|build|check:js` 是上述任务的快捷包装（`build` = `bundle`）；`npm run tauri` 仅作逃生口。
+- `node scripts/build.mjs check|test|dev|exe|bundle|check-js`：跨平台构建入口，固定从仓库根执行并检查 cargo / Tauri CLI；`npm run check|test|dev|build|check:js` 是快捷包装（`build` = `bundle`），`npm run tauri` 仅作逃生口。
+- `bundle`：启用 LTO，按平台生成 Windows NSIS、macOS app+dmg（Linux 分支为 appimage，未适配）；产物位于 Cargo target 的 `release/bundle/nsis|macos|dmg`（设置 `CARGO_TARGET_DIR` 时以该目录为准），当前版本的安装包或 DMG 会归档到 `dist/` 并打印 SHA-256，旧产物只列出、不删除；macOS 未设 `APPLE_SIGNING_IDENTITY` 时使用 ad-hoc `-`。
 - `cargo check-core` / `cargo test-core`：仓库根执行的 Cargo 别名。
-- 发版：改 `src-tauri/Cargo.toml` 版本 → 提交并推送（含 `Cargo.lock`）→ 在 Windows 与 macOS 各跑 `node scripts/build.mjs bundle`（正式 macOS 包设置签名/公证环境变量）→ `git tag vX.Y.Z` 并 `git push origin vX.Y.Z` → `gh release create vX.Y.Z dist/DeepSeek Chat_X.Y.Z_x64-setup.exe "dist/DeepSeek Chat_X.Y.Z_<arch>.dmg" --title "vX.Y.Z" --notes "..."`（按平台实际产物名附上）。
+- 发版：
+  1. 更新 `src-tauri/Cargo.toml` 版本（同步 `Cargo.lock`），提交并推送。
+  2. Windows 本地运行 `node scripts/build.mjs bundle`；macOS 构建手动触发 CI 的 `bundle-macos`，或本地运行 `bundle` 并按需设置 Developer ID 签名与公证环境变量。
+  3. 打 tag 并推送：`git tag vX.Y.Z && git push origin vX.Y.Z`。
+  4. 创建 Release 并附上各平台产物与 SHA-256；`dist/` 中的文件名含空格（如 `DeepSeek Chat_X.Y.Z_x64-setup.exe`、`DeepSeek Chat_X.Y.Z_<arch>.dmg`），在命令中需要加引号。
 - `node scripts/build.mjs check-js`：校验 `src/` 下全部 JavaScript 语法；单文件可用 `node --check <file>`。
-- CI：GitHub Actions 在 `windows-latest` 与 `macos-latest` 跑 `check-js` 与 Rust 单测；手动 dispatch 另有 macOS DMG 构建并上传 `macos-dmg` artifact。
+- CI：push 到 `main`、PR 与手动 dispatch 在 `windows-latest` 和 `macos-latest` 跑 `check-js` 与 Rust 单测；手动 dispatch 额外运行 `bundle-macos` 并上传 `macos-dmg` artifact。
 - 文档改动后跑 skill 的 `check-markdown-links.py` 与 `check-line-endings.py`。
 
 ## 验证快照
@@ -29,18 +32,16 @@
 - [ ] 评估 Linux 适配范围与打包目标。
 
 ## 活跃坑
-- Windows 上在命令或事件回调内创建 webview 会死锁（设置 popover 走后台线程）；macOS 窗口只能在主线程创建（设置 popover 用 `run_on_main_thread`）；主窗子 webview 仅在 setup 创建。
-- Cargo 缓存（target 目录）是增量编译的关键，勿在构建后删除；默认位于 `src-tauri/target`，设置 `CARGO_TARGET_DIR` 时以其为准，均不进版本库。
-- `exe` 与 `bundle` 使用的 release profile 不同，来回切换会触发重编；日常迭代用 `check` / `test` / `dev`，发版才跑 `bundle`。
+- 创建 webview 的线程约束：Windows 在命令或事件回调主线程创建会死锁，设置 popover 走后端线程；macOS 及其他非 Windows 平台必须经 `run_on_main_thread` 在主线程创建（见 `settings_window.rs`）。主窗子 webview 只在 setup 创建。
+- Cargo 默认离线（`.cargo/config.toml`）；拉取依赖用 `cargo fetch --config 'net.offline=false' --manifest-path src-tauri/Cargo.toml`。target 缓存是增量编译的关键，勿删；`exe` 与 `bundle` 使用不同 release profile，日常用 `check` / `test` / `dev`，发版才跑 `bundle`。
 - 主窗口多 webview 依赖 `tauri` 的 `unstable` 特性；升级时复核 `Window::add_child`、子 webview 布局与导航守卫。
-- `.cargo/config.toml` 默认离线；拉取新依赖时执行 `cargo fetch --config 'net.offline=false' --manifest-path src-tauri/Cargo.toml`。
-- 设置 popover 高度由页面计算并调用 `fit_settings_window`；位置相对主窗内容区居中，按目标显示器工作区收缩并夹取；macOS 的 `monitor_from_point` 用逻辑点，传入前需按窗口缩放换算。改布局后实机检查自适应、居中与夹取。
-- 缩放不走 `zoom_hotkeys_enabled` / `core:webview:allow-set-webview-zoom`；站点 `zoom.js` 捕获 Cmd/Ctrl +/-/0、Ctrl+滚轮与触控板捏合手势后走哨兵，`window.rs` 维护 0.5–3.0、0.1 步进并在页面加载后重新应用；改缩放需回归自定义目标 URL。
-- macOS 录制快捷键会临时移除原生菜单（`set_shortcut_recording`），避免菜单 key equivalent 吞掉 `Cmd+W` / `Cmd+Q` 等按键；结束后重建，切换语言也会重建菜单。
-- 下载由 `on_download` 接管；`Requested` 阶段记录 URL→目标路径，macOS WKWebView 的 `Finished` 可能 `path=None`，回退记录路径显示文件名/目录；wry 不显示原生下载 UI，完成/失败经页面右下角提示与 stderr 日志反馈；`unique_path` 先查后用，并发同名仍有竞争。
+- 设置 popover 的位置与高度由页面测量和主窗几何共同决定，改布局后实机检查自适应、居中与工作区收缩；macOS 的 `monitor_from_point` 用逻辑点（见 `settings_window.rs`）。
+- macOS 录制快捷键时必须临时移除原生菜单，并在结束、失焦、隐藏或切换语言后重建；`settings_window::hide` 会兜底恢复（见 `macos_menu.rs`）。
+- 缩放不依赖 WebView 原生热键或权限；改缩放后回归自定义目标 URL 与页面重载后的保持。
+- 下载完成没有原生下载 UI，只有页面右下角提示；同名去重先检查后落盘，并发同名仍有竞争；改下载规则时复核 macOS `Finished.path=None` 的回退。
 
 ## 文档地图
-- 架构设计 → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- 架构说明 → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Rust 模块手册 → [src-tauri/src/README.md](src-tauri/src/README.md)
 - 前端手册 → [src/README.md](src/README.md)
 - 决策与依据 → [.agents/notes/README.md](.agents/notes/README.md)

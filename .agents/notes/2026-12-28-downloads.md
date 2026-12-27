@@ -5,7 +5,7 @@
 ## 问题
 - 点击下载后页面无反馈，wry 在 WebView2 / WKWebView 下默认静默落盘到系统 Downloads。
 - 默认下载路径不可配置，无法按用户习惯或磁盘规划保存。
-- WebView 默认对同名文件直接覆盖，用户难以预期落盘结果。
+- 各 WebView 对同名文件的默认处理不一致（WKWebView 自动加序号，其余平台未核实），无法保证统一、可预期的命名。
 
 ## 决策
 - 站点 webview 通过 Tauri `on_download` 接管下载：`Requested` 阶段按配置目录或目标目录改写 `destination` 并记录 URL→目标路径，`Finished` 阶段在 macOS `path=None` 时回退记录路径，发送页面提示并写 stderr 日志。
