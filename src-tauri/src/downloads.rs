@@ -12,10 +12,17 @@ use crate::settings::AppState;
 pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
     match event {
         DownloadEvent::Requested { destination, .. } => {
-            if let Some(dir) = configured_dir(app) {
-                if let Some(name) = destination.file_name().map(|name| name.to_os_string()) {
-                    *destination = unique_path(&dir, &name);
-                }
+            let dir = configured_dir(app).or_else(|| {
+                destination
+                    .parent()
+                    .filter(|parent| parent.is_dir())
+                    .map(|parent| parent.to_path_buf())
+            });
+            if let (Some(dir), Some(name)) = (
+                dir,
+                destination.file_name().map(|name| name.to_os_string()),
+            ) {
+                *destination = unique_path(&dir, &name);
             }
             true
         }
