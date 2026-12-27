@@ -28,3 +28,5 @@ The NSIS installer is produced at `src-tauri/target/release/bundle/nsis/`.
 ## Stack
 
 Tauri 2 · Rust · WebView2 · Vanilla HTML/CSS/JS
+
+Maintainer guide → [AGENTS.md](AGENTS.md).
