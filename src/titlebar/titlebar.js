@@ -69,6 +69,7 @@
     boot.state || {},
   );
   if (!state.tokens || typeof state.tokens !== 'object') state.tokens = {};
+  let lang = typeof boot.lang === 'string' ? boot.lang : '';
 
   let prefersDark = false;
   let bar = null;
@@ -158,13 +159,13 @@
   }
 
   function applyState() {
+    if (lang) document.documentElement.lang = lang;
     if (!bar) return;
     const dark = typeof state.dark === 'boolean' ? state.dark : prefersDark;
     bar.classList.toggle('dsc-dark', dark);
     applyTokens();
 
     controls.pin.classList.toggle('dsc-active', Boolean(state.pinned));
-    controls.pin.setAttribute('aria-pressed', String(Boolean(state.pinned)));
     controls.pin.replaceChildren(svgIcon(state.pinned ? 'pinFill' : 'pin'));
     setLabel(controls.pin, state.pinned ? LABELS.pinOn : LABELS.pinOff);
     setLabel(controls.settings, LABELS.settings);
@@ -225,6 +226,7 @@
     update(next) {
       if (!next) return;
       if (next.labels) Object.assign(LABELS, next.labels);
+      if (typeof next.lang === 'string' && next.lang) lang = next.lang;
       for (const key of ['pinned', 'maximized', 'dark']) {
         if (key in next) state[key] = next[key];
       }

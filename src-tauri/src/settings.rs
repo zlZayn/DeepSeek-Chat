@@ -26,9 +26,9 @@ impl Language {
         }
     }
 
-    pub fn code(self) -> &'static str {
+    pub fn html_lang(self) -> &'static str {
         match self {
-            Self::Zh => "zh",
+            Self::Zh => "zh-CN",
             Self::En => "en",
         }
     }
@@ -198,7 +198,7 @@ mod tests {
         let parsed: Settings =
             serde_json::from_str(r#"{"url":"https://example.com","language":"fr"}"#).unwrap();
         assert_eq!(parsed.language, Language::default());
-        assert_eq!(parsed.language.code(), Language::default().code());
+        assert_eq!(parsed.language.html_lang(), Language::default().html_lang());
     }
 
     #[test]

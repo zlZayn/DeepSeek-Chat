@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, Window, WindowBuilder,
@@ -18,13 +18,14 @@ use crate::settings::{default_url, validate_url, AppState};
 use crate::{geometry, injected, navigation, settings_window, tray};
 
 static LAST_MAXIMIZED: AtomicBool = AtomicBool::new(false);
+static LAST_MINIMIZED: AtomicBool = AtomicBool::new(false);
 static CURRENT_DARK: AtomicBool = AtomicBool::new(false);
 static DARK_REPORTED: AtomicBool = AtomicBool::new(false);
-static THEME_TOKENS: Mutex<ThemeTokens> = Mutex::new(ThemeTokens::NONE);
+static THEME_TOKENS: Mutex<Option<ThemeTokens>> = Mutex::new(None);
 const FOCUS_DELAY_MS: u64 = 120;
 
 /// Site palette forwarded to the title bar. Missing keys keep CSS fallbacks.
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct ThemeTokens {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bg: Option<String>,
@@ -42,18 +43,6 @@ pub struct ThemeTokens {
     pub brand: Option<String>,
 }
 
-impl ThemeTokens {
-    const NONE: Self = Self {
-        bg: None,
-        fg: None,
-        icon: None,
-        border: None,
-        hover: None,
-        accent: None,
-        brand: None,
-    };
-}
-
 pub fn current_dark() -> bool {
     CURRENT_DARK.load(Ordering::SeqCst)
 }
@@ -66,7 +55,8 @@ pub fn reported_dark() -> Option<bool> {
 pub fn theme_tokens() -> ThemeTokens {
     THEME_TOKENS
         .lock()
-        .map(|tokens| tokens.clone())
+        .ok()
+        .and_then(|tokens| tokens.clone())
         .unwrap_or_default()
 }
 
@@ -75,7 +65,7 @@ pub fn apply_theme(app: &AppHandle, dark: bool, tokens: ThemeTokens) {
     DARK_REPORTED.store(true, Ordering::SeqCst);
     let changed = CURRENT_DARK.swap(dark, Ordering::SeqCst) != dark;
     if let Ok(mut guard) = THEME_TOKENS.lock() {
-        *guard = tokens;
+        *guard = Some(tokens);
     }
     sync_shell_state(app);
     if changed {
@@ -158,6 +148,7 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> 
         WindowEvent::Resized(_) => {
             layout(&event_app);
             sync_maximized_state(&event_app);
+            sync_minimized_state(&event_app);
         }
         WindowEvent::ScaleFactorChanged {
             scale_factor,
@@ -243,9 +234,16 @@ fn focus_composer(app: &AppHandle) {
     let Some(site) = app.get_webview(SITE_WEBVIEW) else {
         return;
     };
+    let handle = app.clone();
     let script = injected::focus_composer_script();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(FOCUS_DELAY_MS));
+        let focused = main_window(&handle)
+            .map(|win| win.is_focused().unwrap_or(false))
+            .unwrap_or(false);
+        if !focused || settings_window::is_open() {
+            return;
+        }
         let _ = site.set_focus();
         let _ = site.eval(script);
     });
@@ -319,6 +317,7 @@ pub fn toggle_pin(app: &AppHandle) {
         .update(|settings| settings.always_on_top = next);
     set_always_on_top(app, next);
     sync_shell_state(app);
+    tray::refresh(app);
 }
 
 pub fn toggle_maximize(app: &AppHandle) {
@@ -338,6 +337,7 @@ pub fn minimize(app: &AppHandle) {
         let _ = win.minimize();
     }
     settings_window::hide(app);
+    tray::refresh(app);
 }
 
 pub fn start_drag(app: &AppHandle) {
@@ -372,5 +372,18 @@ fn sync_maximized_state(app: &AppHandle) {
     let maximized = win.is_maximized().unwrap_or(false);
     if LAST_MAXIMIZED.swap(maximized, Ordering::SeqCst) != maximized {
         sync_shell_state(app);
+    }
+}
+
+fn sync_minimized_state(app: &AppHandle) {
+    let Some(win) = main_window(app) else {
+        return;
+    };
+    let minimized = win.is_minimized().unwrap_or(false);
+    if LAST_MINIMIZED.swap(minimized, Ordering::SeqCst) != minimized {
+        if minimized {
+            settings_window::hide(app);
+        }
+        tray::refresh(app);
     }
 }

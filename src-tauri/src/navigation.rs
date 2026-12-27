@@ -1,5 +1,6 @@
 use std::net::IpAddr;
 
+use serde_json::Value;
 use tauri::{AppHandle, Manager};
 use url::Url;
 
@@ -50,18 +51,15 @@ pub fn handle_chrome(app: &AppHandle, url: &Url) -> bool {
     }
 }
 
-pub fn open_in_system_browser(url: &Url) -> bool {
+pub fn open_in_system_browser(url: &Url) {
     if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
         let _ = open::that_detached(url.as_str());
-        true
-    } else {
-        false
     }
 }
 
 fn dispatch(app: &AppHandle, name: &str, url: &Url) {
     match name {
-        action::OPEN_SETTINGS => settings_window::open(app),
+        action::OPEN_SETTINGS => settings_window::toggle_from_gear(app),
         action::OPEN_EXTERNAL => open_external_query(url),
         action::DRAG => window::start_drag(app),
         action::MINIMIZE => window::minimize(app),
@@ -79,20 +77,17 @@ fn dispatch(app: &AppHandle, name: &str, url: &Url) {
 
 fn parse_theme(url: &Url) -> (bool, ThemeTokens) {
     let mut dark = false;
-    let mut tokens = ThemeTokens::default();
+    let mut map = serde_json::Map::new();
     for (key, value) in url.query_pairs() {
         match key.as_ref() {
             "mode" => dark = value == "dark",
-            "bg" => tokens.bg = Some(value.into_owned()),
-            "fg" => tokens.fg = Some(value.into_owned()),
-            "icon" => tokens.icon = Some(value.into_owned()),
-            "border" => tokens.border = Some(value.into_owned()),
-            "hover" => tokens.hover = Some(value.into_owned()),
-            "accent" => tokens.accent = Some(value.into_owned()),
-            "brand" => tokens.brand = Some(value.into_owned()),
+            "bg" | "fg" | "icon" | "border" | "hover" | "accent" | "brand" => {
+                map.insert(key.into_owned(), Value::String(value.into_owned()));
+            }
             _ => {}
         }
     }
+    let tokens = serde_json::from_value(Value::Object(map)).unwrap_or_default();
     (dark, tokens)
 }
 

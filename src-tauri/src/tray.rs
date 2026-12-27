@@ -10,6 +10,7 @@ use crate::{settings_window, window};
 
 const MENU_TOGGLE: &str = "toggle";
 const MENU_SETTINGS: &str = "settings";
+const MENU_PIN: &str = "pin";
 const MENU_AUTOSTART: &str = "autostart";
 const MENU_QUIT: &str = "quit";
 
@@ -17,7 +18,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let settings = app.state::<AppState>().snapshot();
     let labels = i18n::labels(settings.language);
     let visible = window::main_window(app)
-        .map(|win| win.is_visible().unwrap_or(false))
+        .map(|win| win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false))
         .unwrap_or(false);
     let toggle_label = if visible {
         labels.hide_window
@@ -33,6 +34,14 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         true,
         None::<&str>,
     )?;
+    let pin_item = CheckMenuItem::with_id(
+        app,
+        MENU_PIN,
+        labels.always_on_top,
+        true,
+        settings.always_on_top,
+        None::<&str>,
+    )?;
     let autostart_item = CheckMenuItem::with_id(
         app,
         MENU_AUTOSTART,
@@ -45,7 +54,13 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
     Menu::with_items(
         app,
-        &[&toggle, &settings_item, &autostart_item, &quit_item],
+        &[
+            &toggle,
+            &settings_item,
+            &pin_item,
+            &autostart_item,
+            &quit_item,
+        ],
     )
 }
 
@@ -86,6 +101,7 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         MENU_TOGGLE => window::toggle_from_tray(app),
         MENU_SETTINGS => settings_window::open(app),
+        MENU_PIN => window::toggle_pin(app),
         MENU_AUTOSTART => {
             let enabled = !app.state::<AppState>().snapshot().autostart;
             let _ = commands::apply_autostart(app, enabled);

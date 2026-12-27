@@ -32,6 +32,7 @@ pub fn titlebar_boot(
 ) -> String {
     let boot = json!({
         "title": APP_NAME,
+        "lang": language.html_lang(),
         "actionBase": ACTION_PREFIX,
         "actions": {
             "openSettings": action::OPEN_SETTINGS,
@@ -63,6 +64,7 @@ pub fn update_script(
 ) -> String {
     let mut update = shell_state(pinned, maximized, dark, tokens);
     update["labels"] = json!(i18n::labels(language));
+    update["lang"] = json!(language.html_lang());
     format!("window.__dscShell && window.__dscShell.update({update});")
 }
 
@@ -121,6 +123,13 @@ mod tests {
         assert!(boot.contains("\"pinOff\":\"Always on top\""));
         assert!(boot.contains("\"openSettings\":\"open-settings\""));
         assert!(boot.contains("\"ready\":\"shell-ready\""));
+        assert!(boot.contains("\"lang\":\"en\""));
+        for key in ["drag", "minimize", "maximize", "close", "togglePin"] {
+            assert!(boot.contains(&format!("\"{key}\":")));
+        }
+        for key in ["pinned", "maximized", "dark", "tokens"] {
+            assert!(boot.contains(&format!("\"{key}\":")));
+        }
     }
 
     #[test]

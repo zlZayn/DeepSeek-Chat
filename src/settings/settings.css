@@ -178,8 +178,12 @@ button:focus-visible {
   background: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 90%, var(--dsw-alias-label-primary));
 }
 
+.pill-btn:active {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
 .pill-btn.unset {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font-weight: 400;
 }
 
@@ -220,6 +224,7 @@ button:focus-visible {
   height: 16px;
   border-radius: 50%;
   background: var(--dsw-alias-switch-thumb);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.28), 0 0 0 0.5px rgba(16, 24, 40, 0.12);
   transition: transform 120ms ease;
 }
 
@@ -258,6 +263,10 @@ button:focus-visible {
 
 .segment:hover {
   color: var(--dsw-alias-label-primary);
+}
+
+.segment:active {
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .segment.active {
@@ -348,10 +357,15 @@ button:focus-visible {
   color: var(--dsw-alias-label-primary);
 }
 
+.ghost-btn:active {
+  background: var(--dsw-alias-interactive-bg-active);
+  color: var(--dsw-alias-label-primary);
+}
+
 .version {
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-caption);
+  color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -388,12 +402,6 @@ button:focus-visible {
   .icon-btn,
   .ghost-btn {
     corner-shape: superellipse(1.5);
-  }
-
-  .switch,
-  .switch .knob,
-  .toast {
-    corner-shape: round;
   }
 }
 

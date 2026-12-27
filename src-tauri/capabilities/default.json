@@ -3,7 +3,5 @@
   "identifier": "settings-window",
   "description": "Capabilities for the local settings popover",
   "windows": ["settings"],
-  "permissions": [
-    "core:default"
-  ]
+  "permissions": []
 }

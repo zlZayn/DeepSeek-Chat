@@ -15,6 +15,9 @@
   };
   let recording = false;
   let toastTimer = 0;
+  let toastKey = '';
+  let hotkeyErrorKey = '';
+  let urlErrorKey = '';
 
   const $ = (id) => document.getElementById(id);
 
@@ -41,6 +44,12 @@
     return state.labels;
   }
 
+  function labelText(key) {
+    const labels = dict();
+    const value = labels && typeof labels === 'object' ? labels[key] : '';
+    return typeof value === 'string' ? value : '';
+  }
+
   function normalize(dto) {
     const defaultUrl = dto.defaultUrl || '';
     return {
@@ -56,6 +65,7 @@
   }
 
   function applyDto(dto) {
+    if (!dto) return;
     state = normalize(dto);
   }
 
@@ -63,11 +73,17 @@
     invoke('hide_settings').catch(() => {});
   }
 
-  function showToast(message) {
+  function showToast(key) {
+    const message = labelText(key);
+    if (!message) return;
+    toastKey = key;
     el.toast.textContent = message;
     el.toast.classList.add('show');
     window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => el.toast.classList.remove('show'), 2200);
+    toastTimer = window.setTimeout(() => {
+      el.toast.classList.remove('show');
+      toastKey = '';
+    }, 2200);
   }
 
   function fitWindow() {
@@ -97,20 +113,46 @@
     fitWindow();
   }
 
+  function errorText(key) {
+    return key ? labelText(key) : '';
+  }
+
+  function renderErrors() {
+    setError(el.hotkeyError, errorText(hotkeyErrorKey));
+    setError(el.urlError, errorText(urlErrorKey));
+  }
+
+  function setHotkeyError(key) {
+    hotkeyErrorKey = key || '';
+    setError(el.hotkeyError, errorText(hotkeyErrorKey));
+  }
+
+  function setUrlError(key) {
+    urlErrorKey = key || '';
+    setError(el.urlError, errorText(urlErrorKey));
+  }
+
+  function markUrlInvalid(invalid) {
+    el.urlInput.classList.toggle('invalid', invalid);
+    el.urlInput.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+  }
+
   function applyLanguage() {
-    const d = dict();
     document.documentElement.lang = state.language === 'zh' ? 'zh-CN' : 'en';
-    document.title = d.appTitle;
+    const title = labelText('appTitle');
+    if (title) document.title = title;
 
     document.querySelectorAll('[data-i18n]').forEach((node) => {
       const key = node.getAttribute('data-i18n');
-      if (d[key]) node.textContent = d[key];
+      const text = labelText(key);
+      if (text) node.textContent = text;
     });
     document.querySelectorAll('[data-i18n-title]').forEach((node) => {
       const key = node.getAttribute('data-i18n-title');
-      if (d[key]) {
-        node.title = d[key];
-        node.setAttribute('aria-label', d[key]);
+      const text = labelText(key);
+      if (text) {
+        node.title = text;
+        node.setAttribute('aria-label', text);
       }
     });
 
@@ -119,23 +161,31 @@
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
-    el.langGroup.setAttribute('aria-label', d.language);
+    const languageLabel = labelText('language');
+    if (languageLabel) el.langGroup.setAttribute('aria-label', languageLabel);
 
-    el.hotkeyBtn.setAttribute('aria-label', d.shortcut);
+    renderErrors();
+    if (toastKey) {
+      const toast = labelText(toastKey);
+      if (toast) el.toast.textContent = toast;
+    }
     el.urlInput.placeholder = state.defaultUrl;
   }
 
   function renderHotkey() {
-    const d = dict();
     el.hotkeyBtn.classList.toggle('recording', recording);
     el.hotkeyBtn.classList.toggle('unset', !recording && !state.hotkey);
+    let text;
     if (recording) {
-      el.hotkeyBtn.textContent = d.shortcutRecording;
+      text = labelText('shortcutRecording') || 'Press shortcut…';
     } else if (state.hotkey) {
-      el.hotkeyBtn.textContent = state.hotkey;
+      text = state.hotkey;
     } else {
-      el.hotkeyBtn.textContent = d.shortcutUnset;
+      text = labelText('shortcutUnset') || 'Not set';
     }
+    el.hotkeyBtn.textContent = text;
+    const shortcutLabel = labelText('shortcut');
+    el.hotkeyBtn.setAttribute('aria-label', shortcutLabel ? `${shortcutLabel}: ${text}` : text);
     el.hotkeyClear.hidden = recording || !state.hotkey;
   }
 
@@ -189,7 +239,7 @@
   function startRecording() {
     if (recording) return;
     recording = true;
-    setError(el.hotkeyError, '');
+    setHotkeyError('');
     renderHotkey();
     recordingListeners(true);
   }
@@ -201,12 +251,17 @@
     renderHotkey();
   }
 
-  function hotkeyErrorMessage(code) {
-    const d = dict();
-    const text = String(code || '');
-    if (text.includes('unavailable')) return d.shortcutTaken;
-    if (text.includes('invalid')) return d.shortcutInvalid;
-    return d.saveFailed;
+  function errorCode(err) {
+    if (typeof err === 'string') return err;
+    if (err && typeof err.message === 'string') return err.message;
+    return '';
+  }
+
+  function hotkeyErrorKeyFor(err) {
+    const code = errorCode(err);
+    if (code === 'unavailable') return 'shortcutTaken';
+    if (code === 'invalid') return 'shortcutInvalid';
+    return 'saveFailed';
   }
 
   function submitHotkey(accelerator) {
@@ -215,12 +270,12 @@
     invoke('set_hotkey', { accelerator })
       .then((dto) => {
         applyDto(dto);
-        setError(el.hotkeyError, '');
+        setHotkeyError('');
         renderHotkey();
       })
       .catch((err) => {
         renderHotkey();
-        setError(el.hotkeyError, hotkeyErrorMessage(err));
+        setHotkeyError(hotkeyErrorKeyFor(err));
       });
   }
 
@@ -238,7 +293,7 @@
 
     const key = codeToKey(event.code);
     if (!key) {
-      setError(el.hotkeyError, dict().shortcutUnsupported);
+      setHotkeyError('shortcutUnsupported');
       return;
     }
     const mods = [
@@ -250,7 +305,7 @@
       if (/^F([1-9]|1[0-2])$/.test(key)) {
         submitHotkey(key);
       } else {
-        setError(el.hotkeyError, dict().shortcutInvalid);
+        setHotkeyError('shortcutInvalid');
       }
       return;
     }
@@ -260,21 +315,21 @@
   function commitUrl() {
     const raw = el.urlInput.value.trim();
     if (raw === state.url) {
-      setError(el.urlError, '');
-      el.urlInput.classList.remove('invalid');
+      markUrlInvalid(false);
+      setUrlError('');
       return;
     }
     invoke('set_url', { url: raw })
       .then((dto) => {
         applyDto(dto);
         el.urlInput.value = state.url;
-        el.urlInput.classList.remove('invalid');
-        setError(el.urlError, '');
+        markUrlInvalid(false);
+        setUrlError('');
       })
       .catch((err) => {
-        const invalid = String(err).includes('invalid_url');
-        el.urlInput.classList.toggle('invalid', invalid);
-        setError(el.urlError, invalid ? dict().urlInvalid : dict().saveFailed);
+        const invalid = errorCode(err) === 'invalid_url';
+        markUrlInvalid(invalid);
+        setUrlError(invalid ? 'urlInvalid' : 'saveFailed');
       });
   }
 
@@ -294,7 +349,7 @@
             applyDto(dto);
             renderAll();
           })
-          .catch(() => showToast(dict().saveFailed));
+          .catch(() => showToast('saveFailed'));
       });
     });
 
@@ -307,10 +362,10 @@
       invoke('set_hotkey', { accelerator: null })
         .then((dto) => {
           applyDto(dto);
-          setError(el.hotkeyError, '');
+          setHotkeyError('');
           renderHotkey();
         })
-        .catch(() => showToast(dict().saveFailed));
+        .catch(() => showToast('saveFailed'));
     });
 
     el.autostartSwitch.addEventListener('click', () => {
@@ -323,7 +378,7 @@
         })
         .catch(() => {
           renderAutostart();
-          showToast(dict().saveFailed);
+          showToast('saveFailed');
         });
     });
 
@@ -334,8 +389,8 @@
         el.urlInput.blur();
       } else if (event.key === 'Escape') {
         el.urlInput.value = state.url;
-        el.urlInput.classList.remove('invalid');
-        setError(el.urlError, '');
+        markUrlInvalid(false);
+        setUrlError('');
         el.urlInput.blur();
         event.stopPropagation();
       }
@@ -351,21 +406,34 @@
       invoke('reset_settings')
         .then((dto) => {
           applyDto(dto);
-          el.urlInput.classList.remove('invalid');
-          setError(el.urlError, '');
-          setError(el.hotkeyError, '');
+          markUrlInvalid(false);
+          setUrlError('');
+          setHotkeyError('');
           renderAll();
-          showToast(dict().restored);
+          showToast('restored');
         })
-        .catch(() => showToast(dict().saveFailed));
+        .catch(() => showToast('saveFailed'));
     });
+  }
+
+  async function loadSettings() {
+    try {
+      const dto = await invoke('get_settings');
+      if (!dto) return false;
+      applyDto(dto);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   async function init() {
     bindEvents();
-    try {
-      applyDto(await invoke('get_settings'));
-    } catch (_) {}
+    if (!(await loadSettings())) {
+      // One retry for a transient IPC failure; reopening the popover refreshes again.
+      await new Promise((resolve) => window.setTimeout(resolve, 200));
+      await loadSettings();
+    }
     renderAll();
   }
 
