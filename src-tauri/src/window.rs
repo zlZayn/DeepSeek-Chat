@@ -216,6 +216,7 @@ pub fn show(app: &AppHandle) {
     };
     geometry::clamp_visible(app, &win);
     reveal(&win);
+    settings_window::hide(app);
     focus_composer(app);
     tray::refresh(app);
 }
