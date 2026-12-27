@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, Window, WindowBuilder,
     WindowEvent,
@@ -113,6 +113,7 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> 
     )?;
 
     let nav_app = app.clone();
+    let download_app = app.clone();
     win.add_child(
         WebviewBuilder::new(SITE_WEBVIEW, WebviewUrl::External(url))
             .initialization_script(injected::site_script())
@@ -122,6 +123,28 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> 
             .on_new_window(|url, _| {
                 navigation::open_in_system_browser(&url);
                 NewWindowResponse::Deny
+            })
+            .on_download(move |_, event| match event {
+                DownloadEvent::Requested { destination, .. } => {
+                    if let Some(dir) = crate::downloads::configured_dir(&download_app) {
+                        if let Some(name) = destination.file_name().map(|name| name.to_os_string())
+                        {
+                            *destination = crate::downloads::unique_path(&dir, &name);
+                        }
+                    }
+                    true
+                }
+                DownloadEvent::Finished { url, path, success } => {
+                    if success {
+                        if let Some(path) = path {
+                            eprintln!("downloaded: {}", path.display());
+                        }
+                    } else {
+                        eprintln!("download failed: {url}");
+                    }
+                    true
+                }
+                _ => true,
             })
             .on_page_load(|webview, payload| {
                 if matches!(payload.event(), PageLoadEvent::Finished) {

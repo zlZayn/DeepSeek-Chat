@@ -6,16 +6,19 @@ use crate::constants::DEFAULT_URL;
 use crate::hotkey;
 use crate::i18n::{self, Labels};
 use crate::settings::{clean_url, default_url, validate_url, AppState, Language};
-use crate::{settings_window, tray, window};
+use crate::{downloads, settings_window, tray, window};
 
 const ERR_INVALID_URL: &str = "invalid_url";
 const ERR_INVALID_LANGUAGE: &str = "invalid_language";
+const ERR_INVALID_DOWNLOAD_DIR: &str = "download_dir_invalid";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsDto {
     pub url: String,
     pub default_url: String,
+    pub download_dir: Option<String>,
+    pub default_download_dir: String,
     pub hotkey: Option<String>,
     pub autostart: bool,
     pub language: Language,
@@ -26,9 +29,16 @@ pub struct SettingsDto {
 
 fn dto(app: &AppHandle, state: &AppState) -> SettingsDto {
     let settings = state.snapshot();
+    let default_download_dir = app
+        .path()
+        .download_dir()
+        .map(|dir| dir.to_string_lossy().into_owned())
+        .unwrap_or_default();
     SettingsDto {
         url: settings.url,
         default_url: DEFAULT_URL.to_string(),
+        download_dir: settings.download_dir,
+        default_download_dir,
         hotkey: settings.hotkey,
         autostart: settings.autostart,
         language: settings.language,
@@ -117,6 +127,26 @@ pub fn set_url(
 }
 
 #[tauri::command]
+pub async fn set_download_dir(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: Option<String>,
+) -> Result<SettingsDto, String> {
+    let value = match path.map(|value| value.trim().to_string()).filter(|value| !value.is_empty())
+    {
+        Some(raw) => Some(
+            downloads::validate_dir(&raw)
+                .map_err(|_| ERR_INVALID_DOWNLOAD_DIR.to_string())?
+                .to_string_lossy()
+                .into_owned(),
+        ),
+        None => None,
+    };
+    state.update(|settings| settings.download_dir = value);
+    Ok(dto(&app, &state))
+}
+
+#[tauri::command]
 pub fn fit_settings_window(app: AppHandle, height: f64, scale: f64) -> Result<(), String> {
     settings_window::fit(&app, height, scale)
 }
@@ -141,6 +171,7 @@ pub fn reset_settings(
         settings.hotkey = None;
         settings.autostart = false;
         settings.always_on_top = false;
+        settings.download_dir = None;
     });
 
     window::set_always_on_top(&app, false);

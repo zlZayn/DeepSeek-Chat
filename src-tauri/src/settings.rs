@@ -70,6 +70,7 @@ pub struct Settings {
     pub hotkey: Option<String>,
     pub autostart: bool,
     pub always_on_top: bool,
+    pub download_dir: Option<String>,
     #[serde(deserialize_with = "deserialize_language")]
     pub language: Language,
     pub window: Option<WindowGeometry>,
@@ -82,6 +83,7 @@ impl Default for Settings {
             hotkey: None,
             autostart: false,
             always_on_top: false,
+            download_dir: None,
             language: Language::default(),
             window: None,
         }
@@ -126,6 +128,11 @@ pub fn sanitize(mut settings: Settings) -> Settings {
     if matches!(settings.window, Some(geometry) if geometry.width < MIN_GEOMETRY_SIDE || geometry.height < MIN_GEOMETRY_SIDE)
     {
         settings.window = None;
+    }
+    if let Some(dir) = settings.download_dir.as_deref() {
+        let cleaned = dir.trim().trim_matches('"').trim();
+        settings.download_dir = (!cleaned.is_empty() && Path::new(cleaned).is_absolute())
+            .then(|| cleaned.to_string());
     }
     settings
 }
@@ -199,6 +206,7 @@ mod tests {
             serde_json::from_str(r#"{"url":"https://example.com","language":"fr"}"#).unwrap();
         assert_eq!(parsed.language, Language::default());
         assert_eq!(parsed.language.html_lang(), Language::default().html_lang());
+        assert!(parsed.download_dir.is_none());
     }
 
     #[test]
@@ -216,5 +224,21 @@ mod tests {
         let fixed = sanitize(broken);
         assert_eq!(fixed.url, DEFAULT_URL);
         assert!(fixed.window.is_none());
+    }
+
+    #[test]
+    fn sanitize_cleans_download_dir() {
+        let relative = Settings {
+            download_dir: Some("  \"relative\\path\" ".into()),
+            ..Settings::default()
+        };
+        assert!(sanitize(relative).download_dir.is_none());
+
+        let absolute = std::env::temp_dir().to_string_lossy().into_owned();
+        let kept = sanitize(Settings {
+            download_dir: Some(format!(" \"{absolute}\" ")),
+            ..Settings::default()
+        });
+        assert_eq!(kept.download_dir.as_deref(), Some(absolute.as_str()));
     }
 }

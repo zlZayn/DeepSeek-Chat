@@ -1,5 +1,6 @@
 mod commands;
 mod constants;
+mod downloads;
 mod geometry;
 mod hotkey;
 mod i18n;
@@ -44,6 +45,7 @@ pub fn run() {
             commands::set_autostart,
             commands::set_language,
             commands::set_url,
+            commands::set_download_dir,
             commands::fit_settings_window,
             commands::hide_settings,
             commands::reset_settings,

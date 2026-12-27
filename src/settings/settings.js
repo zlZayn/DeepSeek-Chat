@@ -12,12 +12,15 @@
     labels: {},
     dark: false,
     version: '',
+    downloadDir: null,
+    defaultDownloadDir: '',
   };
   let recording = false;
   let toastTimer = 0;
   let toastKey = '';
   let hotkeyErrorKey = '';
   let urlErrorKey = '';
+  let downloadErrorKey = '';
 
   const $ = (id) => document.getElementById(id);
 
@@ -35,6 +38,9 @@
     urlInput: $('urlInput'),
     urlReset: $('urlReset'),
     urlError: $('urlError'),
+    downloadInput: $('downloadInput'),
+    downloadReset: $('downloadReset'),
+    downloadError: $('downloadError'),
     restoreBtn: $('restoreBtn'),
     version: $('version'),
     toast: $('toast'),
@@ -52,6 +58,7 @@
 
   function normalize(dto) {
     const defaultUrl = dto.defaultUrl || '';
+    const defaultDownloadDir = dto.defaultDownloadDir || '';
     return {
       url: dto.url || defaultUrl,
       defaultUrl,
@@ -61,6 +68,8 @@
       labels: dto.labels || {},
       dark: Boolean(dto.dark),
       version: dto.version || '',
+      downloadDir: dto.downloadDir || null,
+      defaultDownloadDir,
     };
   }
 
@@ -120,6 +129,7 @@
   function renderErrors() {
     setError(el.hotkeyError, errorText(hotkeyErrorKey));
     setError(el.urlError, errorText(urlErrorKey));
+    setError(el.downloadError, errorText(downloadErrorKey));
   }
 
   function setHotkeyError(key) {
@@ -132,9 +142,19 @@
     setError(el.urlError, errorText(urlErrorKey));
   }
 
+  function setDownloadError(key) {
+    downloadErrorKey = key || '';
+    setError(el.downloadError, errorText(downloadErrorKey));
+  }
+
   function markUrlInvalid(invalid) {
     el.urlInput.classList.toggle('invalid', invalid);
     el.urlInput.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+  }
+
+  function markDownloadInvalid(invalid) {
+    el.downloadInput.classList.toggle('invalid', invalid);
+    el.downloadInput.setAttribute('aria-invalid', invalid ? 'true' : 'false');
   }
 
   function applyLanguage() {
@@ -197,6 +217,11 @@
     el.urlInput.value = state.url;
   }
 
+  function renderDownload() {
+    el.downloadInput.value = state.downloadDir || '';
+    el.downloadInput.placeholder = state.defaultDownloadDir || '';
+  }
+
   function applyTheme() {
     document.documentElement.dataset.theme = state.dark ? 'dark' : 'light';
   }
@@ -207,6 +232,7 @@
     renderHotkey();
     renderAutostart();
     renderUrl();
+    renderDownload();
     el.version.textContent = state.version ? `v${state.version}` : '';
     document.body.classList.add('ready');
     fitWindow();
@@ -333,6 +359,28 @@
       });
   }
 
+  function commitDownload() {
+    const raw = el.downloadInput.value.trim();
+    const next = raw || null;
+    if (next === (state.downloadDir || null)) {
+      markDownloadInvalid(false);
+      setDownloadError('');
+      return;
+    }
+    invoke('set_download_dir', { path: next })
+      .then((dto) => {
+        applyDto(dto);
+        renderDownload();
+        markDownloadInvalid(false);
+        setDownloadError('');
+      })
+      .catch((err) => {
+        const invalid = errorCode(err) === 'download_dir_invalid';
+        markDownloadInvalid(invalid);
+        setDownloadError(invalid ? 'downloadDirInvalid' : 'saveFailed');
+      });
+  }
+
   function bindEvents() {
     el.closeBtn.addEventListener('click', hide);
 
@@ -401,6 +449,25 @@
       commitUrl();
     });
 
+    el.downloadInput.addEventListener('blur', commitDownload);
+    el.downloadInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        el.downloadInput.blur();
+      } else if (event.key === 'Escape') {
+        el.downloadInput.value = state.downloadDir || '';
+        markDownloadInvalid(false);
+        setDownloadError('');
+        el.downloadInput.blur();
+        event.stopPropagation();
+      }
+    });
+
+    el.downloadReset.addEventListener('click', () => {
+      el.downloadInput.value = '';
+      commitDownload();
+    });
+
     el.restoreBtn.addEventListener('click', () => {
       stopRecording();
       invoke('reset_settings')
@@ -408,6 +475,8 @@
           applyDto(dto);
           markUrlInvalid(false);
           setUrlError('');
+          markDownloadInvalid(false);
+          setDownloadError('');
           setHotkeyError('');
           renderAll();
           showToast('restored');
