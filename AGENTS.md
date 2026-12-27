@@ -2,7 +2,7 @@
 
 ## 全局规则
 - 架构与不变约束见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
-- 中英文案只维护在 `src-tauri/src/i18n.rs`，托盘、顶栏、设置页由后端下发；设置页 HTML 仅作启动首帧中文回退。
+- 界面文案只维护在 `src-tauri/src/i18n.rs`，覆盖 10 种语言，托盘、顶栏、设置页由后端下发；`htmlLang` 来自后端；设置页 HTML 仅作启动首帧中文回退。
 - 版本号只维护在 `src-tauri/Cargo.toml`，遵循 SemVer；其余配置继承。
 - 深浅色以目标网站为唯一来源；顶栏与设置窗自动跟随，不新增主题设置项。
 - 主窗口动作只经哨兵导航协议；capability 只声明设置页范围且未授予权限，站点不授予 Tauri 权限。
@@ -19,10 +19,10 @@
 - 文档改动后跑 skill 的 `check-markdown-links.py` 与 `check-line-endings.py`。
 
 ## 验证快照
-- Rust 单元测试 21 项通过；脚本语法检查通过。
+- Rust 单元测试 24 项通过；脚本语法检查通过。
 
 ## 待办
-- [ ] 实机回归：双 webview、设置 popover 居中/工作区收缩、下载（右下角提示/回退/同名去重）、托盘置顶与最小化状态；1.2.0 尚未打 tag，回归通过后发布。
+- [ ] 实机回归：双 webview、设置 popover 居中/工作区收缩、下载（右下角提示/回退/同名去重）、托盘置顶与最小化状态、语言下拉框/10 语言。
 - [ ] 评估 macOS / Linux 适配范围与打包目标。
 
 ## 活跃坑

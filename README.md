@@ -11,7 +11,7 @@ A quiet, native-feeling desktop window for [DeepSeek Chat](https://chat.deepseek
 - **Tray & single instance** — closing hides to the tray; reopening brings the existing window forward; Always on top is also available from the tray
 - **Optional global shortcut** — record your own in Settings; none is bound by default
 - **Launch at login** — starts silently in the tray when enabled
-- **Bilingual settings** — Chinese and English, styled after DSH
+- **Multilingual settings** — 10 interface languages (Chinese, English, Japanese, Korean, Spanish, French, German, Russian, Portuguese, Italian) chosen from a DSH-style dropdown; follows the system language by default
 - **Native web behavior** — login, uploads, and zoom (`Ctrl` + wheel / `+` / `-`) work as in a browser; external links open in your default browser
 - **Configurable downloads** — saved to the system Downloads folder by default or to a folder set in Settings; duplicate names in that folder get a numeric suffix and an in-page notice reports completion or failure
 
