@@ -25,7 +25,8 @@
 
 ## 活跃坑
 - Windows 上在回调主线程内创建 webview 会死锁，设置窗在独立线程创建。
-- 构建缓存体积较大；用临时 `CARGO_TARGET_DIR` 控制位置，构建后直接永久删除。
+- Cargo 缓存（target 目录）是增量编译的关键，勿在构建后删除；默认位于 `src-tauri/target`，设置 `CARGO_TARGET_DIR` 时以其为准，均不进版本库。
+- `exe` 与 `bundle` 使用的 release profile 不同，来回切换会触发重编；日常迭代用 `check` / `test` / `dev`，发版才跑 `bundle`。
 - `.cargo/config.toml` 默认离线；拉取新依赖时临时加 `--config 'net.offline=false'` 执行 `cargo fetch`。
 - 设置窗高度由页面计算并调用 `fit_settings_window`，修改布局后需实机检查自适应。
 

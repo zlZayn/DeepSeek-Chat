@@ -23,7 +23,8 @@ npm install
 npm run build
 ```
 
-The NSIS installer is produced at `src-tauri/target/release/bundle/nsis/`.
+The NSIS installer is produced under Cargo's target directory, at `release/bundle/nsis/`
+(by default `src-tauri/target/`; if `CARGO_TARGET_DIR` is set, under that directory).
 
 ## Stack
 
