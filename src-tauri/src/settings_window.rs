@@ -12,11 +12,15 @@ use crate::constants::{
 };
 use crate::window;
 
+// Popover lifecycle: WANTED is the visible intent, OPENING guards one-time
+// creation, PRESENTED tracks the first reveal, and REVEAL_GENERATION cancels
+// pending blur timers. BLUR_HIDDEN briefly suppresses a gear click that raced
+// with blur-hide; CONTENT_HEIGHT is the last CSS height reported by the page.
 static OPENING: AtomicBool = AtomicBool::new(false);
 static PRESENTED: AtomicBool = AtomicBool::new(false);
 static WANTED: AtomicBool = AtomicBool::new(false);
-static REVEAL: AtomicU64 = AtomicU64::new(0);
-static REFIT: AtomicBool = AtomicBool::new(false);
+static REVEAL_GENERATION: AtomicU64 = AtomicU64::new(0);
+static REFIT_GUARD: AtomicBool = AtomicBool::new(false);
 static BLUR_HIDDEN: Mutex<Option<Instant>> = Mutex::new(None);
 static CONTENT_HEIGHT: Mutex<f64> = Mutex::new(0.0);
 const REVEAL_FALLBACK_MS: u64 = 1500;
@@ -56,9 +60,6 @@ pub fn toggle_from_gear(app: &AppHandle) {
 
 fn open_impl(app: &AppHandle, from_gear: bool) {
     window::ensure_visible(app);
-    if window::main_window(app).is_none() {
-        return;
-    }
 
     if let Some(win) = app.get_window(SETTINGS_WINDOW) {
         if WANTED.load(Ordering::SeqCst) {
@@ -70,7 +71,7 @@ fn open_impl(app: &AppHandle, from_gear: bool) {
             return;
         }
         WANTED.store(true, Ordering::SeqCst);
-        REVEAL.fetch_add(1, Ordering::SeqCst);
+        REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
         reveal(app, &win);
         return;
     }
@@ -78,7 +79,7 @@ fn open_impl(app: &AppHandle, from_gear: bool) {
         return;
     }
     WANTED.store(true, Ordering::SeqCst);
-    REVEAL.fetch_add(1, Ordering::SeqCst);
+    REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
 
     let handle = app.clone();
     // Creating a webview from the main thread inside callbacks can deadlock on Windows.
@@ -136,7 +137,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
 /// Withdraw the popover when the main window hides or minimizes.
 pub fn hide(app: &AppHandle) {
     WANTED.store(false, Ordering::SeqCst);
-    REVEAL.fetch_add(1, Ordering::SeqCst);
+    REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
     clear_blur_mark();
     if let Some(win) = app.get_window(SETTINGS_WINDOW) {
         let _ = win.hide();
@@ -154,7 +155,7 @@ pub fn sync_theme(app: &AppHandle) {
 }
 
 /// Resize and show the popover using the page-reported height in CSS pixels.
-pub fn fit(app: &AppHandle, height: f64, _scale: f64) -> Result<(), String> {
+pub fn fit(app: &AppHandle, height: f64) -> Result<(), String> {
     let win = app
         .get_window(SETTINGS_WINDOW)
         .ok_or_else(|| "settings window not found".to_string())?;
@@ -318,14 +319,14 @@ fn sync_webview_px(app: &AppHandle, width: u32, height: u32) {
 }
 
 fn refit(app: &AppHandle) {
-    if REFIT.swap(true, Ordering::SeqCst) {
+    if REFIT_GUARD.swap(true, Ordering::SeqCst) {
         return;
     }
     if let Some(win) = app.get_window(SETTINGS_WINDOW) {
         let height = stored_height();
         let _ = apply_layout(app, &win, height);
     }
-    REFIT.store(false, Ordering::SeqCst);
+    REFIT_GUARD.store(false, Ordering::SeqCst);
 }
 
 fn stored_height() -> f64 {
@@ -338,10 +339,10 @@ fn stored_height() -> f64 {
 }
 
 fn schedule_blur_hide(app: AppHandle) {
-    let generation = REVEAL.load(Ordering::SeqCst);
+    let generation = REVEAL_GENERATION.load(Ordering::SeqCst);
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(BLUR_HIDE_DELAY_MS));
-        if REVEAL.load(Ordering::SeqCst) != generation {
+        if REVEAL_GENERATION.load(Ordering::SeqCst) != generation {
             return;
         }
         if let Some(win) = app.get_window(SETTINGS_WINDOW) {
@@ -350,7 +351,7 @@ fn schedule_blur_hide(app: AppHandle) {
                 if let Ok(mut at) = BLUR_HIDDEN.lock() {
                     *at = Some(Instant::now());
                 }
-                REVEAL.fetch_add(1, Ordering::SeqCst);
+                REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
                 let _ = win.hide();
             }
         }
@@ -458,5 +459,14 @@ mod tests {
             (0, 0),
         );
         assert_eq!(layout.y, 138);
+    }
+
+    #[test]
+    fn clamps_extreme_content_heights() {
+        let work = work(0, 0, 1920, 1040);
+        let short = compute_popover(10.0, 1.0, work, (100, 100, 1100, 878), (0, 0));
+        assert_eq!(short.height, 360);
+        let tall = compute_popover(5000.0, 1.0, work, (100, 100, 1100, 878), (0, 0));
+        assert_eq!(tall.height, 1020);
     }
 }

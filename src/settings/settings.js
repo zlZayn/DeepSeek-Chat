@@ -107,18 +107,17 @@
       );
       const chrome = el.header.getBoundingClientRect().height + el.footer.getBoundingClientRect().height;
       const height = Math.ceil(chrome + padding + groupsHeight + gap * Math.max(0, groups.length - 1)) + 2;
-      Promise.resolve(
-        invoke('fit_settings_window', {
-          height,
-          scale: window.devicePixelRatio || 1,
-        }),
-      ).catch(() => {});
+      Promise.resolve(invoke('fit_settings_window', { height })).catch(() => {});
     } catch (_) {}
   }
 
-  function setError(node, message) {
+  function updateError(node, message) {
     node.hidden = !message;
     node.textContent = message || '';
+  }
+
+  function setError(node, message) {
+    updateError(node, message);
     fitWindow();
   }
 
@@ -127,9 +126,9 @@
   }
 
   function renderErrors() {
-    setError(el.hotkeyError, errorText(hotkeyErrorKey));
-    setError(el.urlError, errorText(urlErrorKey));
-    setError(el.downloadError, errorText(downloadErrorKey));
+    updateError(el.hotkeyError, errorText(hotkeyErrorKey));
+    updateError(el.urlError, errorText(urlErrorKey));
+    updateError(el.downloadError, errorText(downloadErrorKey));
   }
 
   function setHotkeyError(key) {
@@ -155,6 +154,14 @@
   function markDownloadInvalid(invalid) {
     el.downloadInput.classList.toggle('invalid', invalid);
     el.downloadInput.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+  }
+
+  function clearErrors() {
+    markUrlInvalid(false);
+    setUrlError('');
+    markDownloadInvalid(false);
+    setDownloadError('');
+    setHotkeyError('');
   }
 
   function applyLanguage() {
@@ -214,10 +221,12 @@
   }
 
   function renderUrl() {
+    if (urlErrorKey) return;
     el.urlInput.value = state.url;
   }
 
   function renderDownload() {
+    if (downloadErrorKey) return;
     el.downloadInput.value = state.downloadDir || '';
     el.downloadInput.placeholder = state.defaultDownloadDir || '';
   }
@@ -473,11 +482,7 @@
       invoke('reset_settings')
         .then((dto) => {
           applyDto(dto);
-          markUrlInvalid(false);
-          setUrlError('');
-          markDownloadInvalid(false);
-          setDownloadError('');
-          setHotkeyError('');
+          clearErrors();
           renderAll();
           showToast('restored');
         })
@@ -515,6 +520,7 @@
     invoke('get_settings')
       .then((dto) => {
         applyDto(dto);
+        clearErrors();
         renderAll();
       })
       .catch(() => {});

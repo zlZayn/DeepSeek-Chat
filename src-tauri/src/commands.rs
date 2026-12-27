@@ -147,8 +147,8 @@ pub async fn set_download_dir(
 }
 
 #[tauri::command]
-pub fn fit_settings_window(app: AppHandle, height: f64, scale: f64) -> Result<(), String> {
-    settings_window::fit(&app, height, scale)
+pub fn fit_settings_window(app: AppHandle, height: f64) -> Result<(), String> {
+    settings_window::fit(&app, height)
 }
 
 #[tauri::command]
@@ -179,4 +179,30 @@ pub fn reset_settings(
     let _ = window::navigate(&app, url);
     tray::refresh(&app);
     Ok(dto(&app, &state))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_dto_serializes_download_fields() {
+        let dto = SettingsDto {
+            url: "https://chat.deepseek.com".into(),
+            default_url: DEFAULT_URL.into(),
+            download_dir: Some("C:\\Downloads".into()),
+            default_download_dir: "C:\\Users\\me\\Downloads".into(),
+            hotkey: None,
+            autostart: false,
+            language: Language::Zh,
+            labels: i18n::labels(Language::Zh).clone(),
+            dark: false,
+            version: "1.2.0".into(),
+        };
+        let value = serde_json::to_value(&dto).unwrap();
+        assert_eq!(value["downloadDir"], "C:\\Downloads");
+        assert_eq!(value["defaultDownloadDir"], "C:\\Users\\me\\Downloads");
+        assert!(value.get("download_dir").is_none());
+        assert!(value["labels"]["downloadDir"].is_string());
+    }
 }

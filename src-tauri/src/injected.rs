@@ -140,4 +140,14 @@ mod tests {
         assert!(script.contains("typeof window.__dscFocusComposer"));
         assert!(script.contains("window.__dscFocusComposer()"));
     }
+
+    #[test]
+    fn update_script_carries_lang_and_labels() {
+        let script = update_script(true, false, Language::Zh, Some(false), &ThemeTokens::default());
+        assert!(script.contains("window.__dscShell && window.__dscShell.update("));
+        assert!(script.contains("\"pinned\":true"));
+        assert!(script.contains("\"dark\":false"));
+        assert!(script.contains("\"lang\":\"zh-CN\""));
+        assert!(script.contains("\"labels\":{"));
+    }
 }
