@@ -135,8 +135,35 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> 
                     true
                 }
                 DownloadEvent::Finished { url, path, success } => {
+                    let language = download_app.state::<AppState>().snapshot().language;
+                    let notice = if success {
+                        match path.as_ref() {
+                            Some(path) => {
+                                let name = path
+                                    .file_name()
+                                    .map(|name| name.to_string_lossy().into_owned())
+                                    .unwrap_or_default();
+                                let folder = path
+                                    .parent()
+                                    .map(|folder| folder.display().to_string())
+                                    .unwrap_or_default();
+                                crate::i18n::download_done(language, &name, &folder)
+                            }
+                            None => crate::i18n::download_done(language, "", ""),
+                        }
+                    } else {
+                        let name = url.as_str().rsplit('/').next().unwrap_or("");
+                        crate::i18n::download_failed(language, name)
+                    };
+                    if let Some(webview) = download_app.get_webview(SITE_WEBVIEW) {
+                        let script = format!(
+                            "window.__dscDownloadNotice && window.__dscDownloadNotice({});",
+                            serde_json::json!(notice)
+                        );
+                        let _ = webview.eval(script);
+                    }
                     if success {
-                        if let Some(path) = path {
+                        if let Some(path) = path.as_ref() {
                             eprintln!("downloaded: {}", path.display());
                         }
                     } else {

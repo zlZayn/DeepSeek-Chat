@@ -119,3 +119,33 @@ pub fn labels(language: Language) -> &'static Labels {
         Language::En => &EN,
     }
 }
+
+pub fn download_done(language: Language, name: &str, folder: &str) -> String {
+    let name = if name.is_empty() {
+        match language {
+            Language::Zh => "文件",
+            Language::En => "file",
+        }
+    } else {
+        name
+    };
+    match language {
+        Language::Zh => format!("已下载 {name} 到 {folder}"),
+        Language::En => format!("Downloaded {name} to {folder}"),
+    }
+}
+
+pub fn download_failed(language: Language, name: &str) -> String {
+    let name = if name.is_empty() {
+        match language {
+            Language::Zh => "文件",
+            Language::En => "file",
+        }
+    } else {
+        name
+    };
+    match language {
+        Language::Zh => format!("下载失败：{name}"),
+        Language::En => format!("Download failed: {name}"),
+    }
+}

@@ -15,9 +15,10 @@ pub fn site_script() -> String {
         },
     });
     format!(
-        "window.__dscBoot = {boot};\n{}\n{}\n{}",
+        "window.__dscBoot = {boot};\n{}\n{}\n{}\n{}",
         include_str!("../../src/inject/links.js"),
         include_str!("../../src/inject/focus.js"),
+        include_str!("../../src/inject/download.js"),
         include_str!("../../src/inject/theme.js"),
     )
 }
@@ -110,6 +111,7 @@ mod tests {
         assert!(script.contains("window.__dscBoot"));
         assert!(script.contains("\"openExternal\":\"open-external\""));
         assert!(script.contains("window.__dscFocusComposer"));
+        assert!(script.contains("window.__dscDownloadNotice"));
         assert!(script.contains("data-ds-dark-theme"));
         assert!(!script.contains("__dscIcons"));
     }
