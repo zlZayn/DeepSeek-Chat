@@ -26,6 +26,7 @@ pub enum Language {
 }
 
 impl Language {
+    #[cfg(test)]
     pub const ALL: [Self; 10] = [
         Self::Zh,
         Self::En,
