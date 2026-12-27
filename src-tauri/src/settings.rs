@@ -15,13 +15,44 @@ const MIN_GEOMETRY_SIDE: u32 = 200;
 pub enum Language {
     Zh,
     En,
+    Ja,
+    Ko,
+    Es,
+    Fr,
+    De,
+    Ru,
+    Pt,
+    It,
 }
 
 impl Language {
+    pub const ALL: [Self; 10] = [
+        Self::Zh,
+        Self::En,
+        Self::Ja,
+        Self::Ko,
+        Self::Es,
+        Self::Fr,
+        Self::De,
+        Self::Ru,
+        Self::Pt,
+        Self::It,
+    ];
+
     pub fn parse(code: &str) -> Option<Self> {
-        match code {
+        let normalized = code.trim().to_lowercase();
+        let primary = normalized.split(['-', '_']).next().unwrap_or("");
+        match primary {
             "zh" => Some(Self::Zh),
             "en" => Some(Self::En),
+            "ja" => Some(Self::Ja),
+            "ko" => Some(Self::Ko),
+            "es" => Some(Self::Es),
+            "fr" => Some(Self::Fr),
+            "de" => Some(Self::De),
+            "ru" => Some(Self::Ru),
+            "pt" => Some(Self::Pt),
+            "it" => Some(Self::It),
             _ => None,
         }
     }
@@ -30,20 +61,23 @@ impl Language {
         match self {
             Self::Zh => "zh-CN",
             Self::En => "en",
+            Self::Ja => "ja",
+            Self::Ko => "ko",
+            Self::Es => "es",
+            Self::Fr => "fr",
+            Self::De => "de",
+            Self::Ru => "ru",
+            Self::Pt => "pt-BR",
+            Self::It => "it",
         }
     }
 }
 
 impl Default for Language {
     fn default() -> Self {
-        let chinese = sys_locale::get_locale()
-            .map(|locale| locale.to_lowercase().starts_with("zh"))
-            .unwrap_or(false);
-        if chinese {
-            Self::Zh
-        } else {
-            Self::En
-        }
+        sys_locale::get_locale()
+            .and_then(|locale| Self::parse(&locale))
+            .unwrap_or(Self::En)
     }
 }
 
@@ -203,10 +237,49 @@ mod tests {
     #[test]
     fn tolerates_unknown_language() {
         let parsed: Settings =
-            serde_json::from_str(r#"{"url":"https://example.com","language":"fr"}"#).unwrap();
+            serde_json::from_str(r#"{"url":"https://example.com","language":"xx"}"#).unwrap();
         assert_eq!(parsed.language, Language::default());
         assert_eq!(parsed.language.html_lang(), Language::default().html_lang());
         assert!(parsed.download_dir.is_none());
+    }
+
+    #[test]
+    fn parses_supported_languages() {
+        let cases = [
+            ("zh", Language::Zh, "zh-CN"),
+            ("en", Language::En, "en"),
+            ("ja", Language::Ja, "ja"),
+            ("ko", Language::Ko, "ko"),
+            ("es", Language::Es, "es"),
+            ("fr", Language::Fr, "fr"),
+            ("de", Language::De, "de"),
+            ("ru", Language::Ru, "ru"),
+            ("pt", Language::Pt, "pt-BR"),
+            ("it", Language::It, "it"),
+        ];
+        assert_eq!(Language::ALL.len(), cases.len());
+        for (code, language, html) in cases {
+            assert_eq!(Language::parse(code), Some(language));
+            assert_eq!(language.html_lang(), html);
+            assert_eq!(serde_json::to_value(language).unwrap(), code);
+        }
+        assert_eq!(Language::parse("EN"), Some(Language::En));
+        assert_eq!(Language::parse("zh-CN"), Some(Language::Zh));
+        assert_eq!(Language::parse("pt_BR"), Some(Language::Pt));
+        assert_eq!(Language::parse("ru-RU"), Some(Language::Ru));
+    }
+
+    #[test]
+    fn settings_page_lists_all_languages() {
+        let html = include_str!("../../src/settings/index.html");
+        for language in Language::ALL {
+            let code = serde_json::to_value(language).unwrap();
+            let code = code.as_str().unwrap();
+            assert!(
+                html.contains(&format!("data-lang=\"{code}\" lang=\"{}\"", language.html_lang())),
+                "missing {code} in settings page"
+            );
+        }
     }
 
     #[test]

@@ -9,6 +9,7 @@
     hotkey: null,
     autostart: false,
     language: 'zh',
+    htmlLang: 'zh-CN',
     labels: {},
     dark: false,
     version: '',
@@ -21,6 +22,9 @@
   let hotkeyErrorKey = '';
   let urlErrorKey = '';
   let downloadErrorKey = '';
+  let languageMenuOpen = false;
+  let languageSaving = false;
+  let languageRequest = 0;
 
   const $ = (id) => document.getElementById(id);
 
@@ -28,9 +32,10 @@
     header: document.querySelector('.header'),
     content: document.querySelector('.content'),
     footer: document.querySelector('.footer'),
-    langGroup: document.querySelector('.segmented'),
     closeBtn: $('closeBtn'),
-    langBtns: Array.from(document.querySelectorAll('.segment[data-lang]')),
+    languageButton: $('languageButton'),
+    languageValue: $('languageValue'),
+    languageMenu: $('languageMenu'),
     hotkeyBtn: $('hotkeyBtn'),
     hotkeyClear: $('hotkeyClear'),
     hotkeyError: $('hotkeyError'),
@@ -45,6 +50,11 @@
     version: $('version'),
     toast: $('toast'),
   };
+  const languageOptions = () => Array.from(el.languageMenu.querySelectorAll('.lang-option'));
+  const languageOption = (code) =>
+    languageOptions().find((option) => option.dataset.lang === code) || null;
+  const LANGUAGES = languageOptions().map((option) => option.dataset.lang);
+  document.body.appendChild(el.languageMenu);
 
   function dict() {
     return state.labels;
@@ -59,12 +69,19 @@
   function normalize(dto) {
     const defaultUrl = dto.defaultUrl || '';
     const defaultDownloadDir = dto.defaultDownloadDir || '';
+    const languageValid = LANGUAGES.includes(dto.language);
+    const language = languageValid ? dto.language : 'zh';
+    const option = languageOption(language);
+    const htmlLang = languageValid && typeof dto.htmlLang === 'string' && dto.htmlLang
+      ? dto.htmlLang
+      : (option && option.getAttribute('lang')) || 'en';
     return {
       url: dto.url || defaultUrl,
       defaultUrl,
       hotkey: dto.hotkey || null,
       autostart: Boolean(dto.autostart),
-      language: dto.language === 'en' ? 'en' : 'zh',
+      language,
+      htmlLang,
       labels: dto.labels || {},
       dark: Boolean(dto.dark),
       version: dto.version || '',
@@ -165,7 +182,7 @@
   }
 
   function applyLanguage() {
-    document.documentElement.lang = state.language === 'zh' ? 'zh-CN' : 'en';
+    document.documentElement.lang = state.htmlLang || 'zh-CN';
     const title = labelText('appTitle');
     if (title) document.title = title;
 
@@ -183,13 +200,12 @@
       }
     });
 
-    el.langBtns.forEach((btn) => {
-      const active = btn.dataset.lang === state.language;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
-    const languageLabel = labelText('language');
-    if (languageLabel) el.langGroup.setAttribute('aria-label', languageLabel);
+    const active = languageOption(state.language);
+    const name = active && active.querySelector('.lang-name');
+    el.languageValue.textContent = (name && name.textContent) || state.language;
+    for (const option of languageOptions()) {
+      option.setAttribute('aria-checked', String(option.dataset.lang === state.language));
+    }
 
     renderErrors();
     if (toastKey) {
@@ -236,6 +252,7 @@
   }
 
   function renderAll() {
+    closeLanguageMenu(false);
     applyTheme();
     applyLanguage();
     renderHotkey();
@@ -390,25 +407,145 @@
       });
   }
 
+  function positionLanguageMenu() {
+    el.languageMenu.style.visibility = 'hidden';
+    el.languageMenu.style.maxHeight = 'none';
+    const trigger = el.languageButton.getBoundingClientRect();
+    const menu = el.languageMenu.getBoundingClientRect();
+    const margin = 8;
+    const gap = 4;
+    const below = window.innerHeight - trigger.bottom - margin - gap;
+    const above = trigger.top - margin - gap;
+    const openBelow = below >= menu.height || below >= above;
+    const maxHeight = Math.max(1, Math.floor(openBelow ? below : above));
+    const height = Math.min(menu.height, maxHeight);
+    const width = Math.min(menu.width, window.innerWidth - margin * 2);
+    const left = Math.max(
+      margin,
+      Math.min(trigger.right - width, window.innerWidth - margin - width),
+    );
+    const top = openBelow
+      ? trigger.bottom + gap
+      : Math.max(margin, trigger.top - gap - height);
+    el.languageMenu.style.maxHeight = `${maxHeight}px`;
+    el.languageMenu.style.left = `${left}px`;
+    el.languageMenu.style.top = `${top}px`;
+    el.languageMenu.style.visibility = 'visible';
+  }
+
+  function openLanguageMenu() {
+    if (languageMenuOpen || languageSaving) return;
+    if (recording) stopRecording();
+    languageMenuOpen = true;
+    el.languageButton.setAttribute('aria-expanded', 'true');
+    el.languageMenu.hidden = false;
+    positionLanguageMenu();
+    const selected = languageOption(state.language) || languageOptions()[0];
+    if (selected) {
+      selected.focus({ preventScroll: true });
+      selected.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function closeLanguageMenu(restoreFocus) {
+    if (!languageMenuOpen) return;
+    languageMenuOpen = false;
+    el.languageMenu.hidden = true;
+    el.languageButton.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) el.languageButton.focus({ preventScroll: true });
+  }
+
+  function selectLanguage(language) {
+    const previous = state.language;
+    closeLanguageMenu(true);
+    if (!language || language === previous || languageSaving) return;
+    languageSaving = true;
+    el.languageButton.setAttribute('aria-disabled', 'true');
+    const request = ++languageRequest;
+    invoke('set_language', { language })
+      .then((dto) => {
+        if (request !== languageRequest) return;
+        languageSaving = false;
+        el.languageButton.setAttribute('aria-disabled', 'false');
+        applyDto(dto);
+        renderAll();
+      })
+      .catch(() => {
+        if (request !== languageRequest) return;
+        languageSaving = false;
+        el.languageButton.setAttribute('aria-disabled', 'false');
+        showToast('saveFailed');
+      });
+  }
+
   function bindEvents() {
     el.closeBtn.addEventListener('click', hide);
 
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !recording) hide();
+      if (event.key !== 'Escape') return;
+      if (languageMenuOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeLanguageMenu(true);
+        return;
+      }
+      if (!recording) hide();
     });
 
-    el.langBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const language = btn.dataset.lang;
-        if (language === state.language) return;
-        invoke('set_language', { language })
-          .then((dto) => {
-            applyDto(dto);
-            renderAll();
-          })
-          .catch(() => showToast('saveFailed'));
-      });
+    el.languageButton.addEventListener('click', () => {
+      if (languageMenuOpen) closeLanguageMenu(true);
+      else openLanguageMenu();
     });
+    el.languageButton.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        openLanguageMenu();
+      }
+    });
+    el.languageMenu.addEventListener('click', (event) => {
+      const option =
+        event.target instanceof Element ? event.target.closest('.lang-option') : null;
+      if (option) selectLanguage(option.dataset.lang);
+    });
+    el.languageMenu.addEventListener('keydown', (event) => {
+      const options = languageOptions();
+      const index = options.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        options[(index + 1) % options.length].focus();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        options[(index - 1 + options.length) % options.length].focus();
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        options[0].focus();
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        options[options.length - 1].focus();
+      } else if (event.key === 'Tab') {
+        event.preventDefault();
+        closeLanguageMenu(true);
+      }
+    });
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (
+          languageMenuOpen &&
+          event.target instanceof Node &&
+          !el.languageMenu.contains(event.target) &&
+          !el.languageButton.contains(event.target)
+        ) {
+          closeLanguageMenu(false);
+        }
+      },
+      true,
+    );
+    el.content.addEventListener('scroll', () => closeLanguageMenu(false), {
+      passive: true,
+    });
+    window.addEventListener('resize', () => closeLanguageMenu(false));
+    window.addEventListener('blur', () => closeLanguageMenu(false));
 
     el.hotkeyBtn.addEventListener('click', () => {
       if (!recording) startRecording();

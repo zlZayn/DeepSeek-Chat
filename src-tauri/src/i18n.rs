@@ -113,43 +113,401 @@ const EN: Labels = Labels {
     restore_down: "Restore down",
 };
 
+const JA: Labels = Labels {
+    app_title: "設定",
+    group_general: "一般",
+    group_advanced: "詳細設定",
+    shortcut: "グローバルショートカット",
+    shortcut_unset: "未設定",
+    shortcut_recording: "キーを押してください…",
+    shortcut_invalid: "Ctrl、Alt、Shift のいずれかと組み合わせてください",
+    shortcut_taken: "このショートカットは既に使用されています",
+    shortcut_unsupported: "このキーには対応していません",
+    clear: "クリア",
+    autostart: "ログイン時に自動起動",
+    language: "表示言語",
+    target_url: "対象 URL",
+    url_reset: "URL をデフォルトに戻す",
+    url_invalid: "有効な URL を入力してください",
+    download_dir: "ダウンロード先",
+    download_dir_reset: "デフォルトのダウンロード先に戻す",
+    download_dir_invalid: "パスが無効か、書き込みできません",
+    restore: "デフォルトに戻す",
+    restored: "デフォルト設定に戻しました",
+    save_failed: "保存できませんでした",
+    close: "閉じる",
+    hide_window: "ウィンドウを非表示",
+    open_window: "ウィンドウを開く",
+    settings: "設定",
+    settings_menu: "設定…",
+    quit: "終了",
+    pin_on: "最前面固定を解除",
+    pin_off: "最前面に固定",
+    always_on_top: "常に最前面に表示",
+    minimize: "最小化",
+    maximize: "最大化",
+    restore_down: "元のサイズに戻す",
+};
+const KO: Labels = Labels {
+    app_title: "설정",
+    group_general: "일반",
+    group_advanced: "고급",
+    shortcut: "전역 단축키",
+    shortcut_unset: "설정 안 됨",
+    shortcut_recording: "단축키를 누르세요…",
+    shortcut_invalid: "Ctrl, Alt 또는 Shift 키를 함께 눌러야 합니다",
+    shortcut_taken: "이미 사용 중인 단축키입니다",
+    shortcut_unsupported: "지원하지 않는 키입니다",
+    clear: "지우기",
+    autostart: "로그인 시 자동 실행",
+    language: "언어",
+    target_url: "대상 URL",
+    url_reset: "기본 URL로 복원",
+    url_invalid: "올바른 URL을 입력하세요",
+    download_dir: "다운로드 위치",
+    download_dir_reset: "기본 다운로드 위치 사용",
+    download_dir_invalid: "경로가 유효하지 않거나 쓸 수 없습니다",
+    restore: "기본값 복원",
+    restored: "기본값으로 복원됨",
+    save_failed: "저장하지 못했습니다",
+    close: "닫기",
+    hide_window: "창 숨기기",
+    open_window: "창 열기",
+    settings: "설정",
+    settings_menu: "설정…",
+    quit: "종료",
+    pin_on: "항상 위에 표시 해제",
+    pin_off: "항상 위에 표시",
+    always_on_top: "항상 위에 표시",
+    minimize: "최소화",
+    maximize: "최대화",
+    restore_down: "이전 크기로 복원",
+};
+const ES: Labels = Labels {
+    app_title: "Configuración",
+    group_general: "General",
+    group_advanced: "Avanzado",
+    shortcut: "Atajo de teclado global",
+    shortcut_unset: "Sin asignar",
+    shortcut_recording: "Presiona el atajo…",
+    shortcut_invalid: "Añade Ctrl, Alt o Mayús",
+    shortcut_taken: "El atajo ya está en uso",
+    shortcut_unsupported: "Tecla no compatible",
+    clear: "Borrar",
+    autostart: "Ejecutar al iniciar sesión",
+    language: "Idioma",
+    target_url: "URL de destino",
+    url_reset: "Restablecer URL",
+    url_invalid: "Introduce una URL válida",
+    download_dir: "Ubicación de descargas",
+    download_dir_reset: "Usar ubicación de descargas predeterminada",
+    download_dir_invalid: "La ruta no es válida o no se puede escribir",
+    restore: "Restaurar valores predeterminados",
+    restored: "Valores predeterminados restaurados",
+    save_failed: "No se pudo guardar",
+    close: "Cerrar",
+    hide_window: "Ocultar ventana",
+    open_window: "Abrir ventana",
+    settings: "Configuración",
+    settings_menu: "Configuración…",
+    quit: "Salir",
+    pin_on: "Desanclar",
+    pin_off: "Siempre visible",
+    always_on_top: "Siempre visible",
+    minimize: "Minimizar",
+    maximize: "Maximizar",
+    restore_down: "Restaurar tamaño",
+};
+const FR: Labels = Labels {
+    app_title: "Paramètres",
+    group_general: "Général",
+    group_advanced: "Avancé",
+    shortcut: "Raccourci global",
+    shortcut_unset: "Non défini",
+    shortcut_recording: "Appuyez sur le raccourci…",
+    shortcut_invalid: "Ajoutez Ctrl, Alt ou Maj",
+    shortcut_taken: "Raccourci déjà utilisé",
+    shortcut_unsupported: "Touche non prise en charge",
+    clear: "Effacer",
+    autostart: "Lancer au démarrage",
+    language: "Langue de l’interface",
+    target_url: "URL cible",
+    url_reset: "Réinitialiser l’URL",
+    url_invalid: "Saisissez une URL valide",
+    download_dir: "Dossier de téléchargement",
+    download_dir_reset: "Utiliser le dossier de téléchargement par défaut",
+    download_dir_invalid: "Chemin non valide ou inaccessible en écriture",
+    restore: "Rétablir les paramètres par défaut",
+    restored: "Paramètres par défaut rétablis",
+    save_failed: "Échec de l’enregistrement",
+    close: "Fermer",
+    hide_window: "Masquer la fenêtre",
+    open_window: "Ouvrir la fenêtre",
+    settings: "Paramètres",
+    settings_menu: "Paramètres…",
+    quit: "Quitter",
+    pin_on: "Désépingler",
+    pin_off: "Toujours au premier plan",
+    always_on_top: "Toujours au premier plan",
+    minimize: "Réduire",
+    maximize: "Agrandir",
+    restore_down: "Restaurer",
+};
+const DE: Labels = Labels {
+    app_title: "Einstellungen",
+    group_general: "Allgemein",
+    group_advanced: "Erweitert",
+    shortcut: "Globales Tastenkürzel",
+    shortcut_unset: "Nicht festgelegt",
+    shortcut_recording: "Tastenkürzel drücken…",
+    shortcut_invalid: "Mit Strg, Alt oder Umschalt kombinieren",
+    shortcut_taken: "Tastenkürzel ist bereits belegt",
+    shortcut_unsupported: "Diese Taste wird nicht unterstützt",
+    clear: "Löschen",
+    autostart: "Bei Anmeldung starten",
+    language: "Sprache",
+    target_url: "Ziel-URL",
+    url_reset: "URL zurücksetzen",
+    url_invalid: "Bitte eine gültige URL eingeben",
+    download_dir: "Downloadordner",
+    download_dir_reset: "Standard-Downloadordner verwenden",
+    download_dir_invalid: "Pfad ist ungültig oder nicht beschreibbar",
+    restore: "Standard wiederherstellen",
+    restored: "Standardeinstellungen wiederhergestellt",
+    save_failed: "Speichern fehlgeschlagen",
+    close: "Schließen",
+    hide_window: "Fenster ausblenden",
+    open_window: "Fenster öffnen",
+    settings: "Einstellungen",
+    settings_menu: "Einstellungen…",
+    quit: "Beenden",
+    pin_on: "Anheften aufheben",
+    pin_off: "Immer im Vordergrund",
+    always_on_top: "Immer im Vordergrund",
+    minimize: "Minimieren",
+    maximize: "Maximieren",
+    restore_down: "Verkleinern",
+};
+const RU: Labels = Labels {
+    app_title: "Настройки",
+    group_general: "Общие",
+    group_advanced: "Дополнительно",
+    shortcut: "Глобальное сочетание клавиш",
+    shortcut_unset: "Не задано",
+    shortcut_recording: "Нажмите сочетание…",
+    shortcut_invalid: "Добавьте Ctrl, Alt или Shift",
+    shortcut_taken: "Сочетание уже используется",
+    shortcut_unsupported: "Клавиша не поддерживается",
+    clear: "Очистить",
+    autostart: "Запускать при входе в систему",
+    language: "Язык интерфейса",
+    target_url: "Целевой URL",
+    url_reset: "Сбросить URL",
+    url_invalid: "Введите корректный URL",
+    download_dir: "Папка загрузок",
+    download_dir_reset: "Использовать папку загрузок по умолчанию",
+    download_dir_invalid: "Путь недопустим или недоступен для записи",
+    restore: "Восстановить по умолчанию",
+    restored: "Настройки по умолчанию восстановлены",
+    save_failed: "Не удалось сохранить",
+    close: "Закрыть",
+    hide_window: "Скрыть окно",
+    open_window: "Открыть окно",
+    settings: "Настройки",
+    settings_menu: "Настройки…",
+    quit: "Выход",
+    pin_on: "Открепить",
+    pin_off: "Поверх всех окон",
+    always_on_top: "Поверх всех окон",
+    minimize: "Свернуть",
+    maximize: "Развернуть",
+    restore_down: "Восстановить размер",
+};
+const PT: Labels = Labels {
+    app_title: "Configurações",
+    group_general: "Geral",
+    group_advanced: "Avançado",
+    shortcut: "Atalho global",
+    shortcut_unset: "Não definido",
+    shortcut_recording: "Pressione o atalho…",
+    shortcut_invalid: "Inclua Ctrl, Alt ou Shift",
+    shortcut_taken: "Atalho já está em uso",
+    shortcut_unsupported: "Tecla não suportada",
+    clear: "Limpar",
+    autostart: "Iniciar com o sistema",
+    language: "Idioma",
+    target_url: "URL de destino",
+    url_reset: "Redefinir URL",
+    url_invalid: "Digite uma URL válida",
+    download_dir: "Local de download",
+    download_dir_reset: "Usar local de download padrão",
+    download_dir_invalid: "Caminho inválido ou sem permissão de gravação",
+    restore: "Restaurar padrões",
+    restored: "Padrões restaurados",
+    save_failed: "Não foi possível salvar",
+    close: "Fechar",
+    hide_window: "Ocultar janela",
+    open_window: "Abrir janela",
+    settings: "Configurações",
+    settings_menu: "Configurações…",
+    quit: "Sair",
+    pin_on: "Desafixar",
+    pin_off: "Sempre no topo",
+    always_on_top: "Sempre no topo",
+    minimize: "Minimizar",
+    maximize: "Maximizar",
+    restore_down: "Restaurar",
+};
+const IT: Labels = Labels {
+    app_title: "Impostazioni",
+    group_general: "Generali",
+    group_advanced: "Avanzate",
+    shortcut: "Scorciatoia globale",
+    shortcut_unset: "Non impostata",
+    shortcut_recording: "Premi la scorciatoia…",
+    shortcut_invalid: "Aggiungi Ctrl, Alt o Maiusc",
+    shortcut_taken: "Scorciatoia già in uso",
+    shortcut_unsupported: "Tasto non supportato",
+    clear: "Rimuovi",
+    autostart: "Avvia all'accesso",
+    language: "Lingua",
+    target_url: "URL di destinazione",
+    url_reset: "Ripristina URL",
+    url_invalid: "Inserisci un URL valido",
+    download_dir: "Cartella di download",
+    download_dir_reset: "Usa la cartella di download predefinita",
+    download_dir_invalid: "Percorso non valido o non scrivibile",
+    restore: "Ripristina predefiniti",
+    restored: "Impostazioni predefinite ripristinate",
+    save_failed: "Salvataggio non riuscito",
+    close: "Chiudi",
+    hide_window: "Nascondi finestra",
+    open_window: "Apri finestra",
+    settings: "Impostazioni",
+    settings_menu: "Impostazioni…",
+    quit: "Esci",
+    pin_on: "Disattiva sempre in primo piano",
+    pin_off: "Sempre in primo piano",
+    always_on_top: "Sempre in primo piano",
+    minimize: "Riduci a icona",
+    maximize: "Ingrandisci",
+    restore_down: "Ripristina",
+};
+
 pub fn labels(language: Language) -> &'static Labels {
     match language {
         Language::Zh => &ZH,
         Language::En => &EN,
+        Language::Ja => &JA,
+        Language::Ko => &KO,
+        Language::Es => &ES,
+        Language::Fr => &FR,
+        Language::De => &DE,
+        Language::Ru => &RU,
+        Language::Pt => &PT,
+        Language::It => &IT,
+    }
+}
+
+fn file_fallback(language: Language) -> &'static str {
+    match language {
+        Language::Zh => "文件",
+        Language::En => "file",
+        Language::Ja => "ファイル",
+        Language::Ko => "파일",
+        Language::Es => "archivo",
+        Language::Fr => "fichier",
+        Language::De => "Datei",
+        Language::Ru => "файл",
+        Language::Pt => "arquivo",
+        Language::It => "file",
+    }
+}
+
+fn download_done_template(language: Language, with_folder: bool) -> &'static str {
+    match (language, with_folder) {
+        (Language::Zh, true) => "已下载 {name} 到 {folder}",
+        (Language::Zh, false) => "已下载 {name}",
+        (Language::En, true) => "Downloaded {name} to {folder}",
+        (Language::En, false) => "Downloaded {name}",
+        (Language::Ja, true) => "{name}を{folder}にダウンロードしました",
+        (Language::Ja, false) => "{name}をダウンロードしました",
+        (Language::Ko, true) => "{folder}에 {name} 다운로드 완료",
+        (Language::Ko, false) => "{name} 다운로드 완료",
+        (Language::Es, true) => "Descarga completada: {name} en {folder}",
+        (Language::Es, false) => "Descarga completada: {name}",
+        (Language::Fr, true) => "Téléchargement terminé : {name} dans {folder}",
+        (Language::Fr, false) => "Téléchargement terminé : {name}",
+        (Language::De, true) => "„{name}“ wurde nach {folder} heruntergeladen",
+        (Language::De, false) => "„{name}“ wurde heruntergeladen",
+        (Language::Ru, true) => "Загружено: {name} в {folder}",
+        (Language::Ru, false) => "Загружено: {name}",
+        (Language::Pt, true) => "Download concluído: {name} em {folder}",
+        (Language::Pt, false) => "Download concluído: {name}",
+        (Language::It, true) => "Download completato: {name} in {folder}",
+        (Language::It, false) => "Download completato: {name}",
+    }
+}
+
+fn download_failed_template(language: Language) -> &'static str {
+    match language {
+        Language::Zh => "下载失败：{name}",
+        Language::En => "Download failed: {name}",
+        Language::Ja => "{name}のダウンロードに失敗しました",
+        Language::Ko => "다운로드 실패: {name}",
+        Language::Es => "Error al descargar: {name}",
+        Language::Fr => "Échec du téléchargement : {name}",
+        Language::De => "Download von „{name}“ fehlgeschlagen",
+        Language::Ru => "Не удалось загрузить: {name}",
+        Language::Pt => "Falha no download: {name}",
+        Language::It => "Download non riuscito: {name}",
     }
 }
 
 pub fn download_done(language: Language, name: &str, folder: &str) -> String {
     let name = if name.is_empty() {
-        match language {
-            Language::Zh => "文件",
-            Language::En => "file",
-        }
+        file_fallback(language)
     } else {
         name
     };
-    match (language, folder.is_empty()) {
-        (Language::Zh, true) => format!("已下载 {name}"),
-        (Language::En, true) => format!("Downloaded {name}"),
-        (Language::Zh, false) => format!("已下载 {name} 到 {folder}"),
-        (Language::En, false) => format!("Downloaded {name} to {folder}"),
-    }
+    fill_template(
+        download_done_template(language, !folder.is_empty()),
+        name,
+        folder,
+    )
 }
 
 pub fn download_failed(language: Language, name: &str) -> String {
     let name = if name.is_empty() {
-        match language {
-            Language::Zh => "文件",
-            Language::En => "file",
-        }
+        file_fallback(language)
     } else {
         name
     };
-    match language {
-        Language::Zh => format!("下载失败：{name}"),
-        Language::En => format!("Download failed: {name}"),
+    fill_template(download_failed_template(language), name, "")
+}
+
+fn fill_template(template: &str, name: &str, folder: &str) -> String {
+    let mut result = String::with_capacity(template.len() + name.len() + folder.len());
+    let mut rest = template;
+    loop {
+        let Some(open) = rest.find('{') else {
+            result.push_str(rest);
+            break;
+        };
+        result.push_str(&rest[..open]);
+        let tail = &rest[open..];
+        if let Some(next) = tail.strip_prefix("{name}") {
+            result.push_str(name);
+            rest = next;
+        } else if let Some(next) = tail.strip_prefix("{folder}") {
+            result.push_str(folder);
+            rest = next;
+        } else {
+            result.push('{');
+            rest = &tail[1..];
+        }
     }
+    result
 }
 
 #[cfg(test)]
@@ -166,5 +524,36 @@ mod tests {
         assert_eq!(download_done(Language::En, "", ""), "Downloaded file");
         assert_eq!(download_failed(Language::Zh, ""), "下载失败：文件");
         assert_eq!(download_failed(Language::En, "a.pdf"), "Download failed: a.pdf");
+        assert_eq!(
+            download_done(Language::En, "{folder}.pdf", "C:\\\\dir"),
+            "Downloaded {folder}.pdf to C:\\\\dir"
+        );
+        assert_eq!(
+            download_done(Language::En, "a.pdf", "C:\\\\{name}"),
+            "Downloaded a.pdf to C:\\\\{name}"
+        );
+    }
+
+    #[test]
+    fn all_languages_have_complete_labels() {
+        for language in Language::ALL {
+            let value = serde_json::to_value(labels(language)).unwrap();
+            let object = value.as_object().unwrap();
+            assert_eq!(object.len(), 33, "{language:?}");
+            for (key, value) in object {
+                let text = value.as_str().unwrap_or_default();
+                assert!(!text.trim().is_empty(), "{language:?} {key}");
+            }
+            let done = download_done(language, "a.pdf", "C:\\dir");
+            assert!(done.contains("a.pdf") && done.contains("C:\\dir"), "{language:?}");
+            let done = download_done(language, "", "");
+            assert!(!done.is_empty(), "{language:?}");
+            assert!(!done.contains("{name}") && !done.contains("{folder}"), "{language:?}");
+            let failed = download_failed(language, "a.pdf");
+            assert!(failed.contains("a.pdf"), "{language:?}");
+            let failed = download_failed(language, "");
+            assert!(!failed.is_empty(), "{language:?}");
+            assert!(!failed.contains("{name}") && !failed.contains("{folder}"), "{language:?}");
+        }
     }
 }

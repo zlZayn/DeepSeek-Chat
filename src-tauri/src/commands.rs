@@ -22,6 +22,7 @@ pub struct SettingsDto {
     pub hotkey: Option<String>,
     pub autostart: bool,
     pub language: Language,
+    pub html_lang: String,
     pub labels: Labels,
     pub dark: bool,
     pub version: String,
@@ -42,6 +43,7 @@ fn dto(app: &AppHandle, state: &AppState) -> SettingsDto {
         hotkey: settings.hotkey,
         autostart: settings.autostart,
         language: settings.language,
+        html_lang: settings.language.html_lang().to_string(),
         labels: i18n::labels(settings.language).clone(),
         dark: window::current_dark(),
         version: app.package_info().version.to_string(),
@@ -186,7 +188,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn settings_dto_serializes_download_fields() {
+    fn settings_dto_serializes_contract() {
         let dto = SettingsDto {
             url: "https://chat.deepseek.com".into(),
             default_url: DEFAULT_URL.into(),
@@ -195,6 +197,7 @@ mod tests {
             hotkey: None,
             autostart: false,
             language: Language::Zh,
+            html_lang: "zh-CN".into(),
             labels: i18n::labels(Language::Zh).clone(),
             dark: false,
             version: "1.2.0".into(),
@@ -204,5 +207,6 @@ mod tests {
         assert_eq!(value["defaultDownloadDir"], "C:\\Users\\me\\Downloads");
         assert!(value.get("download_dir").is_none());
         assert!(value["labels"]["downloadDir"].is_string());
+        assert_eq!(value["htmlLang"], "zh-CN");
     }
 }

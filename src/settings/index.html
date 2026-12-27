@@ -47,11 +47,27 @@
           </div>
 
           <div class="row">
-            <div class="label" data-i18n="language">界面语言</div>
+            <div class="label" id="languageLabel" data-i18n="language">界面语言</div>
             <div class="control">
-              <div class="segmented" role="group" aria-label="界面语言">
-                <button type="button" class="segment" data-lang="zh">中文</button>
-                <button type="button" class="segment" data-lang="en">English</button>
+              <div class="lang-select">
+                <button type="button" class="lang-trigger" id="languageButton" aria-haspopup="menu" aria-expanded="false" aria-controls="languageMenu" aria-labelledby="languageLabel languageValue">
+                  <span id="languageValue">中文</span>
+                  <svg class="lang-chevron" width="14" height="14" viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                    <path vector-effect="non-scaling-stroke" d="M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6"></path>
+                  </svg>
+                </button>
+                <div class="lang-menu" id="languageMenu" role="menu" aria-labelledby="languageLabel" hidden>
+                  <button type="button" class="lang-option" role="menuitemradio" aria-checked="true" data-lang="zh" lang="zh-CN"><span class="lang-name">中文</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
+                  <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="en" lang="en"><span class="lang-name">English</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
+                  <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="ja" lang="ja"><span class="lang-name">日本語</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
+                  <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="ko" lang="ko"><span class="lang-name">한국어</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
+                  <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="es" lang="es"><span class="lang-name">Español</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
+                  <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="fr" lang="fr"><span class="lang-name">Français</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
+                  <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="de" lang="de"><span class="lang-name">Deutsch</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
+                  <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="ru" lang="ru"><span class="lang-name">Русский</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
+                  <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="pt" lang="pt-BR"><span class="lang-name">Português</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
+                  <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="it" lang="it"><span class="lang-name">Italiano</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
+                </div>
               </div>
             </div>
           </div>
