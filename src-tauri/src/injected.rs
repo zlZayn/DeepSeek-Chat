@@ -118,7 +118,7 @@ mod tests {
         assert!(boot.contains("window.__dscBoot"));
         assert!(boot.contains("\"pinned\":true"));
         assert!(boot.contains("\"dark\":true"));
-        assert!(boot.contains("\"pinOff\":\"Pin on top\""));
+        assert!(boot.contains("\"pinOff\":\"Always on top\""));
         assert!(boot.contains("\"openSettings\":\"open-settings\""));
         assert!(boot.contains("\"ready\":\"shell-ready\""));
     }

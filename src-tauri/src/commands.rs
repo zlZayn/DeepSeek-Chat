@@ -122,6 +122,11 @@ pub fn fit_settings_window(app: AppHandle, height: f64, scale: f64) -> Result<()
 }
 
 #[tauri::command]
+pub fn hide_settings(app: AppHandle) {
+    settings_window::hide(&app);
+}
+
+#[tauri::command]
 pub fn reset_settings(
     app: AppHandle,
     state: State<'_, AppState>,

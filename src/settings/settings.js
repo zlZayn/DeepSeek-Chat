@@ -2,7 +2,6 @@
   'use strict';
 
   const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
-  const currentWindow = () => window.__TAURI__.window.getCurrentWindow();
 
   let state = {
     url: '',
@@ -23,7 +22,7 @@
     header: document.querySelector('.header'),
     content: document.querySelector('.content'),
     footer: document.querySelector('.footer'),
-    titlebar: $('titlebar'),
+    langGroup: document.querySelector('.segmented'),
     closeBtn: $('closeBtn'),
     langBtns: Array.from(document.querySelectorAll('.segment[data-lang]')),
     hotkeyBtn: $('hotkeyBtn'),
@@ -58,6 +57,10 @@
 
   function applyDto(dto) {
     state = normalize(dto);
+  }
+
+  function hide() {
+    invoke('hide_settings').catch(() => {});
   }
 
   function showToast(message) {
@@ -116,6 +119,7 @@
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
+    el.langGroup.setAttribute('aria-label', d.language);
 
     el.hotkeyBtn.setAttribute('aria-label', d.shortcut);
     el.urlInput.placeholder = state.defaultUrl;
@@ -128,7 +132,7 @@
     if (recording) {
       el.hotkeyBtn.textContent = d.shortcutRecording;
     } else if (state.hotkey) {
-      el.hotkeyBtn.textContent = state.hotkey.split('+').join(' + ');
+      el.hotkeyBtn.textContent = state.hotkey;
     } else {
       el.hotkeyBtn.textContent = d.shortcutUnset;
     }
@@ -275,17 +279,10 @@
   }
 
   function bindEvents() {
-    el.closeBtn.addEventListener('click', () => {
-      try {
-        currentWindow().close();
-      } catch (_) {}
-    });
+    el.closeBtn.addEventListener('click', hide);
 
-    el.titlebar.addEventListener('mousedown', (event) => {
-      if (event.button !== 0 || event.target.closest('button')) return;
-      try {
-        currentWindow().startDragging();
-      } catch (_) {}
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !recording) hide();
     });
 
     el.langBtns.forEach((btn) => {
@@ -340,6 +337,7 @@
         el.urlInput.classList.remove('invalid');
         setError(el.urlError, '');
         el.urlInput.blur();
+        event.stopPropagation();
       }
     });
 
@@ -374,6 +372,15 @@
   window.__dscSetTheme = (dark) => {
     state.dark = Boolean(dark);
     applyTheme();
+  };
+
+  window.__dscRefresh = () => {
+    invoke('get_settings')
+      .then((dto) => {
+        applyDto(dto);
+        renderAll();
+      })
+      .catch(() => {});
   };
 
   init();

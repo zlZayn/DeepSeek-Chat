@@ -45,6 +45,7 @@ pub fn run() {
             commands::set_language,
             commands::set_url,
             commands::fit_settings_window,
+            commands::hide_settings,
             commands::reset_settings,
         ])
         .setup(setup)

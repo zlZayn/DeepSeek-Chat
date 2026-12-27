@@ -9,7 +9,7 @@
 </head>
 <body>
   <div class="window">
-    <header class="header" id="titlebar">
+    <header class="header">
       <h1 class="title" id="winTitle" data-i18n="appTitle">设置</h1>
       <button type="button" class="icon-btn close-btn" id="closeBtn" data-i18n-title="close" aria-label="关闭">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
@@ -24,7 +24,7 @@
         <h2 class="group-title" data-i18n="groupGeneral">通用</h2>
         <div class="card">
           <div class="row">
-            <div class="label" data-i18n="shortcut">快捷键</div>
+            <div class="label" data-i18n="shortcut">全局快捷键</div>
             <div class="control">
               <button type="button" class="pill-btn unset" id="hotkeyBtn"></button>
               <button type="button" class="icon-btn" id="hotkeyClear" data-i18n-title="clear" aria-label="清除" hidden>
@@ -38,9 +38,9 @@
           <div class="inline-error" id="hotkeyError" hidden></div>
 
           <div class="row">
-            <div class="label" data-i18n="autostart">开机自启</div>
+            <div class="label" id="autostartLabel" data-i18n="autostart">开机自启</div>
             <div class="control">
-              <button type="button" class="switch" id="autostartSwitch" role="switch" aria-checked="false">
+              <button type="button" class="switch" id="autostartSwitch" role="switch" aria-checked="false" aria-labelledby="autostartLabel">
                 <span class="knob"></span>
               </button>
             </div>
