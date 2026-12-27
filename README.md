@@ -1,5 +1,7 @@
 # DeepSeek Chat
 
+> Unofficial personal project, not affiliated with DeepSeek. All trademarks belong to their respective owners.
+
 A quiet, native-feeling desktop window for [DeepSeek Chat](https://chat.deepseek.com). It opens straight to the conversation, stays light, and gets out of the way.
 
 ## Features
