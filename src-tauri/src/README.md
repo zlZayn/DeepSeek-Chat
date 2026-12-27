@@ -10,9 +10,9 @@
 - `settings.rs`：配置结构、校验、语言与原子落盘；改字段同步 `commands.rs` 与 `../../src/settings/settings.js`。
 - `i18n.rs`：中英文案单一来源；改文案同步 `tray.rs`、`injected.rs` 与 `../../src/settings/settings.js` 的键名。
 - `geometry.rs`：初始定位与多屏防越界；改尺寸策略同步 `constants.rs`。
-- `window.rs`：主窗口创建、显隐、置顶、最大化与拖动；改动作同步 `navigation.rs` 与 `injected.rs`。
-- `settings_window.rs`：设置窗创建、线程规避、自适应高度；改布局同步 `../../src/settings/settings.js`。
-- `navigation.rs`：哨兵动作分发、域名守护、外链跳转；改动作同步 `constants.rs` 与 `../../src/inject/shell.js`。
+- `window.rs`：主窗口创建、显隐、置顶、最大化、拖动、唤起聚焦与当前主题；改动作同步 `navigation.rs` 与 `injected.rs`。
+- `settings_window.rs`：设置窗创建、线程规避、自适应高度与主题同步；改布局同步 `../../src/settings/settings.js`。
+- `navigation.rs`：哨兵动作分发、域名守护、外链跳转与主题上报；改动作同步 `constants.rs` 与 `../../src/inject/`。
 - `injected.rs`：生成 `__dscBoot` 与状态更新脚本，提取 logo 路径；改契约同步 `../../src/inject/`。
 - `hotkey.rs`：快捷键校验、注册、替换与失败回滚；改错误码同步 `commands.rs` 与 `../../src/settings/settings.js`。
 - `tray.rs`：托盘图标与菜单构建、点击分发；改文案同步 `i18n.rs`。
