@@ -1,7 +1,6 @@
 {
   "name": "deepseek-chat",
   "private": true,
-  "version": "1.0.1",
   "description": "A minimal, elegant desktop window for DeepSeek Chat",
   "scripts": {
     "tauri": "tauri",
