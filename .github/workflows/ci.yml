@@ -11,20 +11,44 @@ permissions:
 
 jobs:
   test:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check JavaScript syntax
-        shell: pwsh
-        run: |
-          Get-ChildItem -Path src -Recurse -Filter *.js | ForEach-Object {
-            node --check $_.FullName
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: dtolnay/rust-toolchain@stable
+      - name: Check JavaScript syntax
+        run: node scripts/build.mjs check-js
       - name: Fetch Cargo dependencies
-        shell: pwsh
-        run: cargo fetch --locked --config 'net.offline=false' --manifest-path src-tauri/Cargo.toml
+        run: cargo fetch --locked --config net.offline=false --manifest-path src-tauri/Cargo.toml
       - name: Rust unit tests
-        shell: pwsh
         run: cargo test --locked --lib --manifest-path src-tauri/Cargo.toml
+
+  bundle-macos:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Fetch Cargo dependencies
+        run: cargo fetch --locked --config net.offline=false --manifest-path src-tauri/Cargo.toml
+      - name: Build macOS bundle
+        env:
+          APPLE_SIGNING_IDENTITY: '-'
+        run: node scripts/build.mjs bundle
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist/*.dmg
+          if-no-files-found: error
