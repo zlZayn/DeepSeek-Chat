@@ -6,6 +6,9 @@ pub const AUTOSTART_ARG: &str = "--autostart";
 pub const MAIN_WINDOW: &str = "main";
 pub const SETTINGS_WINDOW: &str = "settings";
 pub const SETTINGS_PAGE: &str = "settings/index.html";
+pub const SITE_WEBVIEW: &str = "site";
+pub const TITLEBAR_WEBVIEW: &str = "titlebar";
+pub const TITLEBAR_PAGE: &str = "titlebar/index.html";
 pub const TRAY_ID: &str = "tray";
 
 pub const TOP_BAR_HEIGHT: u32 = 38;
@@ -27,4 +30,5 @@ pub mod action {
     pub const CLOSE: &str = "close";
     pub const TOGGLE_PIN: &str = "toggle-pin";
     pub const THEME: &str = "theme";
+    pub const SHELL_READY: &str = "shell-ready";
 }

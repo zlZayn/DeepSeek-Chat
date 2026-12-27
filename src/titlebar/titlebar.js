@@ -1,12 +1,11 @@
 (() => {
-  if (window.top !== window || !window.__dscBoot) return;
-
   const boot = window.__dscBoot;
-  const BAR_HEIGHT = boot.barHeight;
+  if (!boot) return;
+
   const ACTION_BASE = boot.actionBase;
-  const ACTIONS = boot.actions;
-  const LOGO_PATH = boot.logoPath;
-  const LABELS = boot.labels || {};
+  const ACTIONS = boot.actions || {};
+  const LOGO_PATH = boot.logoPath || '';
+  const LABELS = Object.assign({}, boot.labels || {});
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   // Window control glyphs authored to match the DSH 16px, 1px-stroke product set.
@@ -55,119 +54,28 @@
 
   const ICONS = Object.assign({}, window.__dscIcons || {}, CUSTOM_ICONS);
 
-  const BAR_STYLE = `
-html { height: 100% !important; }
-body {
-  position: fixed !important;
-  top: ${BAR_HEIGHT}px !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  width: auto !important;
-  height: auto !important;
-  min-height: 0 !important;
-  margin: 0 !important;
-  overflow: auto !important;
-}
-#root { height: 100% !important; }
-#__dsc_bar {
-  --dsc-bg: #ffffff;
-  --dsc-fg: rgb(15, 17, 21);
-  --dsc-icon: rgb(97, 102, 107);
-  --dsc-hover: rgba(38, 49, 72, 0.06);
-  --dsc-border: rgba(0, 0, 0, 0.1);
-  --dsc-accent: rgb(65, 118, 230);
-  --dsc-accent-soft: rgba(65, 118, 230, 0.12);
-  --dsc-brand: rgb(57, 100, 254);
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: ${BAR_HEIGHT}px;
-  z-index: 2147483647;
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  box-sizing: border-box;
-  background: var(--dsc-bg);
-  color: var(--dsc-fg);
-  border-bottom: 1px solid var(--dsc-border);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
-  -webkit-user-select: none;
-  user-select: none;
-}
-#__dsc_bar.dsc-dark {
-  --dsc-bg: rgb(44, 44, 46);
-  --dsc-fg: rgb(249, 250, 251);
-  --dsc-icon: rgb(207, 211, 214);
-  --dsc-hover: rgba(255, 255, 255, 0.08);
-  --dsc-border: rgba(255, 255, 255, 0.12);
-  --dsc-accent: rgb(122, 170, 255);
-  --dsc-accent-soft: rgba(122, 170, 255, 0.16);
-  --dsc-brand: rgb(122, 170, 255);
-}
-#__dsc_brand {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-left: 14px;
-  overflow: hidden;
-}
-#__dsc_brand svg { flex: none; color: var(--dsc-brand); }
-#__dsc_title {
-  font-size: 12.5px;
-  line-height: 18px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#__dsc_actions { flex: none; display: flex; align-items: stretch; }
-#__dsc_bar button {
-  appearance: none;
-  -webkit-appearance: none;
-  flex: none;
-  width: 44px;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  color: var(--dsc-icon);
-  cursor: pointer;
-  outline: none;
-  box-shadow: none;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-#__dsc_bar button:hover { background: var(--dsc-hover); color: var(--dsc-fg); }
-#__dsc_bar button:focus-visible { outline: 2px solid var(--dsc-accent); outline-offset: -2px; }
-#__dsc_bar button.dsc-pin.dsc-active { background: var(--dsc-accent-soft); color: var(--dsc-accent); }
-#__dsc_bar button.dsc-pin.dsc-active:hover {
-  background: color-mix(in srgb, var(--dsc-accent) 20%, transparent);
-}
-#__dsc_bar button.dsc-close:hover { background: rgb(229, 72, 77); color: #ffffff; }
-#__dsc_sep {
-  flex: none;
-  width: 1px;
-  height: 16px;
-  margin: auto 4px;
-  background: var(--dsc-border);
-}
-#__dsc_bar svg { display: block; pointer-events: none; }`;
+  const TOKEN_VARS = {
+    bg: '--dsc-bg',
+    fg: '--dsc-fg',
+    icon: '--dsc-icon',
+    border: '--dsc-border',
+    hover: '--dsc-hover',
+    accent: '--dsc-accent',
+    brand: '--dsc-brand',
+  };
 
-  const state = Object.assign({ pinned: false, maximized: false, dark: null }, boot.state);
-  let dark = false;
+  const state = Object.assign(
+    { pinned: false, maximized: false, dark: null, tokens: {} },
+    boot.state || {},
+  );
+  if (!state.tokens || typeof state.tokens !== 'object') state.tokens = {};
+
+  let prefersDark = false;
   let bar = null;
   let controls = null;
 
   try {
-    dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   } catch (_) {}
 
   function buildSvg(attrs, nodes) {
@@ -206,14 +114,6 @@ body {
     );
   }
 
-  function injectStyle() {
-    if (document.getElementById('__dsc_style') || !document.documentElement) return;
-    const style = document.createElement('style');
-    style.id = '__dsc_style';
-    style.textContent = BAR_STYLE;
-    document.documentElement.appendChild(style);
-  }
-
   function run(actionKey) {
     const name = ACTIONS[actionKey];
     if (name) window.location.href = window.location.origin + ACTION_BASE + name;
@@ -224,23 +124,44 @@ body {
     button.type = 'button';
     button.className = className;
     button.appendChild(svgIcon(iconName));
-    button.addEventListener('mousedown', (event) => event.stopPropagation());
+    button.addEventListener('mousedown', (event) => {
+      event.stopPropagation();
+      if (actionKey === 'openSettings' && event.button === 0) {
+        event.preventDefault();
+        run(actionKey);
+      }
+    });
     button.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
+      if (actionKey === 'openSettings' && event.detail !== 0) return;
       run(actionKey);
     });
     return button;
   }
 
   function setLabel(button, text) {
-    button.title = text;
-    button.setAttribute('aria-label', text);
+    if (!button) return;
+    button.title = text || '';
+    if (text) button.setAttribute('aria-label', text);
+    else button.removeAttribute('aria-label');
+  }
+
+  function applyTokens() {
+    const tokens = state.tokens || {};
+    for (const [key, cssVar] of Object.entries(TOKEN_VARS)) {
+      const raw = tokens[key];
+      const value = typeof raw === 'string' ? raw.trim() : '';
+      if (value) bar.style.setProperty(cssVar, value);
+      else bar.style.removeProperty(cssVar);
+    }
   }
 
   function applyState() {
     if (!bar) return;
-    bar.classList.toggle('dsc-dark', typeof state.dark === 'boolean' ? state.dark : dark);
+    const dark = typeof state.dark === 'boolean' ? state.dark : prefersDark;
+    bar.classList.toggle('dsc-dark', dark);
+    applyTokens();
 
     controls.pin.classList.toggle('dsc-active', Boolean(state.pinned));
     controls.pin.setAttribute('aria-pressed', String(Boolean(state.pinned)));
@@ -262,18 +183,15 @@ body {
   }
 
   function mount() {
-    injectStyle();
-    if (bar || !document.documentElement) return;
-
-    bar = document.createElement('div');
-    bar.id = '__dsc_bar';
+    bar = document.getElementById('__dsc_bar');
+    if (!bar) return;
 
     const brand = document.createElement('div');
     brand.id = '__dsc_brand';
     brand.appendChild(brandIcon());
     const title = document.createElement('span');
     title.id = '__dsc_title';
-    title.textContent = boot.title;
+    title.textContent = boot.title || '';
     brand.appendChild(title);
 
     controls = {
@@ -297,32 +215,36 @@ body {
       controls.close,
     );
 
-    bar.append(brand, actions);
+    bar.replaceChildren(brand, actions);
     bar.addEventListener('mousedown', onBarMouseDown);
-    document.documentElement.appendChild(bar);
     applyState();
+    run('ready');
   }
 
   window.__dscShell = {
     update(next) {
       if (!next) return;
       if (next.labels) Object.assign(LABELS, next.labels);
-      Object.assign(state, next);
+      for (const key of ['pinned', 'maximized', 'dark']) {
+        if (key in next) state[key] = next[key];
+      }
+      if ('tokens' in next) {
+        state.tokens = next.tokens && typeof next.tokens === 'object' ? next.tokens : {};
+      }
       applyState();
     },
   };
 
   try {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
-      dark = event.matches;
+      prefersDark = event.matches;
       if (state.dark == null) applyState();
     });
   } catch (_) {}
 
-  mount();
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', mount, { once: true });
+  } else {
+    mount();
   }
-  setTimeout(mount, 300);
-  setTimeout(mount, 1000);
 })();

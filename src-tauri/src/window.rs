@@ -1,40 +1,97 @@
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::webview::{NewWindowResponse, PageLoadEvent};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use serde::Serialize;
+use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
+use tauri::{
+    AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, Window, WindowBuilder,
+    WindowEvent,
+};
 use url::Url;
 
-use crate::constants::{APP_NAME, DEFAULT_HEIGHT, DEFAULT_WIDTH, MAIN_WINDOW, MIN_HEIGHT, MIN_WIDTH};
+use crate::constants::{
+    APP_NAME, DEFAULT_HEIGHT, DEFAULT_WIDTH, MAIN_WINDOW, MIN_HEIGHT, MIN_WIDTH, SITE_WEBVIEW,
+    TITLEBAR_PAGE, TITLEBAR_WEBVIEW, TOP_BAR_HEIGHT,
+};
 use crate::settings::{default_url, validate_url, AppState};
 use crate::{geometry, injected, navigation, settings_window, tray};
 
 static LAST_MAXIMIZED: AtomicBool = AtomicBool::new(false);
 static CURRENT_DARK: AtomicBool = AtomicBool::new(false);
+static DARK_REPORTED: AtomicBool = AtomicBool::new(false);
+static THEME_TOKENS: Mutex<ThemeTokens> = Mutex::new(ThemeTokens::NONE);
 const FOCUS_DELAY_MS: u64 = 120;
+
+/// Site palette forwarded to the title bar. Missing keys keep CSS fallbacks.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct ThemeTokens {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bg: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fg: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub border: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hover: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub accent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brand: Option<String>,
+}
+
+impl ThemeTokens {
+    const NONE: Self = Self {
+        bg: None,
+        fg: None,
+        icon: None,
+        border: None,
+        hover: None,
+        accent: None,
+        brand: None,
+    };
+}
 
 pub fn current_dark() -> bool {
     CURRENT_DARK.load(Ordering::SeqCst)
 }
 
+/// `None` until the site reports; the shell follows the system preference until then.
+pub fn reported_dark() -> Option<bool> {
+    DARK_REPORTED.load(Ordering::SeqCst).then(current_dark)
+}
+
+pub fn theme_tokens() -> ThemeTokens {
+    THEME_TOKENS
+        .lock()
+        .map(|tokens| tokens.clone())
+        .unwrap_or_default()
+}
+
 /// The target site is the single source of truth for light/dark appearance.
-pub fn apply_theme(app: &AppHandle, dark: bool) {
-    if CURRENT_DARK.swap(dark, Ordering::SeqCst) != dark {
-        sync_shell_state(app);
+pub fn apply_theme(app: &AppHandle, dark: bool, tokens: ThemeTokens) {
+    DARK_REPORTED.store(true, Ordering::SeqCst);
+    let changed = CURRENT_DARK.swap(dark, Ordering::SeqCst) != dark;
+    if let Ok(mut guard) = THEME_TOKENS.lock() {
+        *guard = tokens;
+    }
+    sync_shell_state(app);
+    if changed {
         settings_window::sync_theme(app);
     }
 }
 
-pub fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
-    app.get_webview_window(MAIN_WINDOW)
+pub fn main_window(app: &AppHandle) -> Option<Window> {
+    app.get_window(MAIN_WINDOW)
 }
 
-pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<WebviewWindow> {
+pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> {
     let settings = app.state::<AppState>().snapshot();
     let url = validate_url(&settings.url).unwrap_or_else(|_| default_url());
 
-    let nav_app = app.clone();
-    let win = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::External(url))
+    let win = WindowBuilder::new(app, MAIN_WINDOW)
         .title(APP_NAME)
         .inner_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
         .min_inner_size(MIN_WIDTH as f64, MIN_HEIGHT as f64)
@@ -42,25 +99,55 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<WebviewW
         .decorations(false)
         .shadow(true)
         .visible(false)
-        .zoom_hotkeys_enabled(true)
-        .disable_drag_drop_handler()
-        .initialization_script(injected::initialization_script(
-            settings.always_on_top,
-            false,
-            settings.language,
-            current_dark(),
-        ))
-        .on_navigation(move |url| navigation::handle(&nav_app, url))
-        .on_new_window(|url, _| {
-            navigation::open_in_system_browser(&url);
-            NewWindowResponse::Deny
-        })
-        .on_page_load(|webview, payload| {
-            if matches!(payload.event(), PageLoadEvent::Finished) {
-                sync_shell_state(webview.app_handle());
-            }
-        })
         .build()?;
+
+    let scale = win.scale_factor()?;
+    let size = win.inner_size()?;
+    let width = size.width as f64 / scale;
+    let height = size.height as f64 / scale;
+    let bar = TOP_BAR_HEIGHT as f64;
+
+    let chrome_app = app.clone();
+    win.add_child(
+        WebviewBuilder::new(TITLEBAR_WEBVIEW, WebviewUrl::App(TITLEBAR_PAGE.into()))
+            .initialization_script(injected::titlebar_boot(
+                settings.always_on_top,
+                false,
+                settings.language,
+                reported_dark(),
+                &theme_tokens(),
+            ))
+            .on_navigation(move |url| navigation::handle_chrome(&chrome_app, url)),
+        LogicalPosition::new(0.0, 0.0),
+        LogicalSize::new(width, bar),
+    )?;
+
+    let nav_app = app.clone();
+    win.add_child(
+        WebviewBuilder::new(SITE_WEBVIEW, WebviewUrl::External(url))
+            .initialization_script(injected::site_script())
+            .zoom_hotkeys_enabled(true)
+            .disable_drag_drop_handler()
+            .on_navigation(move |url| navigation::handle(&nav_app, url))
+            .on_new_window(|url, _| {
+                navigation::open_in_system_browser(&url);
+                NewWindowResponse::Deny
+            })
+            .on_page_load(|webview, payload| {
+                if matches!(payload.event(), PageLoadEvent::Finished) {
+                    let app = webview.app_handle();
+                    sync_shell_state(app);
+                    let focused = main_window(app)
+                        .map(|win| win.is_focused().unwrap_or(false))
+                        .unwrap_or(false);
+                    if focused {
+                        focus_composer(app);
+                    }
+                }
+            }),
+        LogicalPosition::new(0.0, bar),
+        LogicalSize::new(width, (height - bar).max(0.0)),
+    )?;
 
     let event_app = app.clone();
     win.on_window_event(move |event| match event {
@@ -68,7 +155,15 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<WebviewW
             api.prevent_close();
             hide(&event_app);
         }
-        WindowEvent::Resized(_) => sync_maximized_state(&event_app),
+        WindowEvent::Resized(_) => {
+            layout(&event_app);
+            sync_maximized_state(&event_app);
+        }
+        WindowEvent::ScaleFactorChanged {
+            scale_factor,
+            new_inner_size,
+            ..
+        } => layout_at(&event_app, *scale_factor, new_inner_size.width, new_inner_size.height),
         _ => {}
     });
 
@@ -77,15 +172,46 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<WebviewW
         .window
         .map_or_else(|| geometry::initial(app), |saved| geometry::clamp(app, saved))
         .apply(&win);
+    layout(app);
 
     if show {
         let _ = win.show();
         let _ = win.set_focus();
+        focus_composer(app);
     }
     Ok(win)
 }
 
-pub fn reveal(win: &WebviewWindow) {
+/// Lay out the title bar and site webviews for the current window size.
+fn layout(app: &AppHandle) {
+    let Some(win) = main_window(app) else {
+        return;
+    };
+    let (Ok(scale), Ok(size)) = (win.scale_factor(), win.inner_size()) else {
+        return;
+    };
+    layout_at(app, scale, size.width, size.height);
+}
+
+fn layout_at(app: &AppHandle, scale: f64, width_px: u32, height_px: u32) {
+    if scale <= 0.0 {
+        return;
+    }
+    let width = width_px as f64 / scale;
+    let height = height_px as f64 / scale;
+    let bar = TOP_BAR_HEIGHT as f64;
+
+    if let Some(titlebar) = app.get_webview(TITLEBAR_WEBVIEW) {
+        let _ = titlebar.set_position(LogicalPosition::new(0.0, 0.0));
+        let _ = titlebar.set_size(LogicalSize::new(width, bar));
+    }
+    if let Some(site) = app.get_webview(SITE_WEBVIEW) {
+        let _ = site.set_position(LogicalPosition::new(0.0, bar));
+        let _ = site.set_size(LogicalSize::new(width, (height - bar).max(0.0)));
+    }
+}
+
+pub fn reveal(win: &Window) {
     let _ = win.unminimize();
     let _ = win.show();
     let _ = win.set_focus();
@@ -97,17 +223,31 @@ pub fn show(app: &AppHandle) {
     };
     geometry::clamp_visible(app, &win);
     reveal(&win);
-    focus_composer(&win);
+    focus_composer(app);
     tray::refresh(app);
 }
 
-/// Focus the chat composer after the window is active so typing works immediately.
-fn focus_composer(win: &WebviewWindow) {
-    let win = win.clone();
+/// Bring the main window forward for the settings popover without touching
+/// the composer focus (the popover takes focus right after).
+pub fn ensure_visible(app: &AppHandle) {
+    let Some(win) = main_window(app) else {
+        return;
+    };
+    geometry::clamp_visible(app, &win);
+    reveal(&win);
+    tray::refresh(app);
+}
+
+/// Give the site webview focus and land the caret in the chat composer.
+fn focus_composer(app: &AppHandle) {
+    let Some(site) = app.get_webview(SITE_WEBVIEW) else {
+        return;
+    };
     let script = injected::focus_composer_script();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(FOCUS_DELAY_MS));
-        let _ = win.eval(script);
+        let _ = site.set_focus();
+        let _ = site.eval(script);
     });
 }
 
@@ -117,6 +257,7 @@ pub fn hide(app: &AppHandle) {
     };
     save_geometry(app);
     let _ = win.hide();
+    settings_window::hide(app);
     tray::refresh(app);
 }
 
@@ -160,8 +301,8 @@ pub fn toggle_from_hotkey(app: &AppHandle) {
 }
 
 pub fn navigate(app: &AppHandle, url: Url) -> tauri::Result<()> {
-    if let Some(win) = main_window(app) {
-        win.navigate(url)?;
+    if let Some(site) = app.get_webview(SITE_WEBVIEW) {
+        site.navigate(url)?;
     }
     Ok(())
 }
@@ -196,6 +337,7 @@ pub fn minimize(app: &AppHandle) {
     if let Some(win) = main_window(app) {
         let _ = win.minimize();
     }
+    settings_window::hide(app);
 }
 
 pub fn start_drag(app: &AppHandle) {
@@ -209,16 +351,17 @@ pub fn start_drag(app: &AppHandle) {
 }
 
 pub fn sync_shell_state(app: &AppHandle) {
-    let Some(win) = main_window(app) else {
+    let (Some(win), Some(titlebar)) = (main_window(app), app.get_webview(TITLEBAR_WEBVIEW)) else {
         return;
     };
     let settings = app.state::<AppState>().snapshot();
     let maximized = win.is_maximized().unwrap_or(false);
-    let _ = win.eval(injected::update_script(
+    let _ = titlebar.eval(injected::update_script(
         settings.always_on_top,
         maximized,
         settings.language,
-        current_dark(),
+        reported_dark(),
+        &theme_tokens(),
     ));
 }
 

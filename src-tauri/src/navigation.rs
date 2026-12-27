@@ -6,9 +6,9 @@ use url::Url;
 use crate::constants::{action, ACTION_PREFIX};
 use crate::settings::{default_url, validate_url, AppState};
 use crate::settings_window;
-use crate::window;
+use crate::window::{self, ThemeTokens};
 
-/// Main-frame navigation guard. Sentinel actions never reach the network.
+/// Site webview navigation guard. Sentinel actions never reach the network.
 pub fn handle(app: &AppHandle, url: &Url) -> bool {
     if let Some(name) = url.path().strip_prefix(ACTION_PREFIX) {
         dispatch(app, name, url);
@@ -34,6 +34,22 @@ pub fn handle(app: &AppHandle, url: &Url) -> bool {
     }
 }
 
+/// The local title bar accepts sentinel actions and local pages only.
+pub fn handle_chrome(app: &AppHandle, url: &Url) -> bool {
+    if let Some(name) = url.path().strip_prefix(ACTION_PREFIX) {
+        dispatch(app, name, url);
+        return false;
+    }
+    match url.scheme() {
+        "tauri" | "about" => true,
+        "http" | "https" => matches!(
+            url.host_str(),
+            Some("tauri.localhost") | Some("localhost") | Some("127.0.0.1")
+        ),
+        _ => false,
+    }
+}
+
 pub fn open_in_system_browser(url: &Url) -> bool {
     if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
         let _ = open::that_detached(url.as_str());
@@ -52,14 +68,32 @@ fn dispatch(app: &AppHandle, name: &str, url: &Url) {
         action::MAXIMIZE => window::toggle_maximize(app),
         action::CLOSE => window::hide(app),
         action::TOGGLE_PIN => window::toggle_pin(app),
+        action::SHELL_READY => window::sync_shell_state(app),
         action::THEME => {
-            let dark = url
-                .query_pairs()
-                .any(|(key, value)| key == "mode" && value == "dark");
-            window::apply_theme(app, dark);
+            let (dark, tokens) = parse_theme(url);
+            window::apply_theme(app, dark, tokens);
         }
         _ => {}
     }
+}
+
+fn parse_theme(url: &Url) -> (bool, ThemeTokens) {
+    let mut dark = false;
+    let mut tokens = ThemeTokens::default();
+    for (key, value) in url.query_pairs() {
+        match key.as_ref() {
+            "mode" => dark = value == "dark",
+            "bg" => tokens.bg = Some(value.into_owned()),
+            "fg" => tokens.fg = Some(value.into_owned()),
+            "icon" => tokens.icon = Some(value.into_owned()),
+            "border" => tokens.border = Some(value.into_owned()),
+            "hover" => tokens.hover = Some(value.into_owned()),
+            "accent" => tokens.accent = Some(value.into_owned()),
+            "brand" => tokens.brand = Some(value.into_owned()),
+            _ => {}
+        }
+    }
+    (dark, tokens)
 }
 
 fn open_external_query(url: &Url) {
@@ -126,5 +160,19 @@ mod tests {
     fn ip_hosts_match_exactly() {
         assert!(host_allowed("127.0.0.1", "127.0.0.1"));
         assert!(!host_allowed("127.0.0.2", "127.0.0.1"));
+    }
+
+    #[test]
+    fn parses_theme_tokens() {
+        let url = Url::parse(
+            "http://tauri.localhost/__dsc_action__/theme?mode=dark&bg=%23151517&fg=%23f9fafb&accent=%235686fe",
+        )
+        .unwrap();
+        let (dark, tokens) = parse_theme(&url);
+        assert!(dark);
+        assert_eq!(tokens.bg.as_deref(), Some("#151517"));
+        assert_eq!(tokens.fg.as_deref(), Some("#f9fafb"));
+        assert_eq!(tokens.accent.as_deref(), Some("#5686fe"));
+        assert!(tokens.brand.is_none());
     }
 }

@@ -1,60 +1,82 @@
 use serde_json::{json, Value};
 
-use crate::constants::{self, action, APP_NAME, ACTION_PREFIX};
+use crate::constants::{action, APP_NAME, ACTION_PREFIX};
 use crate::i18n;
 use crate::settings::Language;
+use crate::window::ThemeTokens;
 
-/// Initialization script shared by every page loaded in the main webview.
-/// The boot object is the single contract between Rust and the injected shell.
-pub fn initialization_script(
+/// Script injected into the site webview: sentinel protocol, focus helper and theme report only.
+pub fn site_script() -> String {
+    let boot = json!({
+        "actionBase": ACTION_PREFIX,
+        "actions": {
+            "openExternal": action::OPEN_EXTERNAL,
+            "theme": action::THEME,
+        },
+    });
+    format!(
+        "window.__dscBoot = {boot};\n{}\n{}\n{}",
+        include_str!("../../src/inject/links.js"),
+        include_str!("../../src/inject/focus.js"),
+        include_str!("../../src/inject/theme.js"),
+    )
+}
+
+/// Boot script for the local titlebar webview, run before its page scripts.
+pub fn titlebar_boot(
     pinned: bool,
     maximized: bool,
     language: Language,
-    dark: bool,
+    dark: Option<bool>,
+    tokens: &ThemeTokens,
 ) -> String {
     let boot = json!({
-        "barHeight": constants::TOP_BAR_HEIGHT,
         "title": APP_NAME,
         "actionBase": ACTION_PREFIX,
         "actions": {
             "openSettings": action::OPEN_SETTINGS,
-            "openExternal": action::OPEN_EXTERNAL,
             "drag": action::DRAG,
             "minimize": action::MINIMIZE,
             "maximize": action::MAXIMIZE,
             "close": action::CLOSE,
             "togglePin": action::TOGGLE_PIN,
-            "theme": action::THEME,
+            "ready": action::SHELL_READY,
         },
         "logoPath": logo_path(),
         "labels": i18n::labels(language),
-        "state": shell_state(pinned, maximized, dark),
+        "state": shell_state(pinned, maximized, dark, tokens),
     });
-    format!(
-        "window.__dscBoot = {boot};\n{}\n{}\n{}\n{}\n{}",
-        include_str!("../../src/inject/icons.js"),
-        include_str!("../../src/inject/shell.js"),
-        include_str!("../../src/inject/links.js"),
-        include_str!("../../src/inject/focus.js"),
-        include_str!("../../src/inject/theme.js")
-    )
+    format!("window.__dscBoot = {boot};")
 }
 
+/// Re-focus the chat composer after the window is summoned, retrying briefly until it exists.
 pub fn focus_composer_script() -> &'static str {
-    include_str!("../../src/inject/focus.js")
+    "(() => { let left = 20; const tick = () => { const ready = typeof window.__dscFocusComposer === 'function' && window.__dscFocusComposer(); if (!ready && --left > 0) setTimeout(tick, 120); }; tick(); })();"
 }
 
-pub fn update_script(pinned: bool, maximized: bool, language: Language, dark: bool) -> String {
-    let mut update = shell_state(pinned, maximized, dark);
+pub fn update_script(
+    pinned: bool,
+    maximized: bool,
+    language: Language,
+    dark: Option<bool>,
+    tokens: &ThemeTokens,
+) -> String {
+    let mut update = shell_state(pinned, maximized, dark, tokens);
     update["labels"] = json!(i18n::labels(language));
     format!("window.__dscShell && window.__dscShell.update({update});")
 }
 
-fn shell_state(pinned: bool, maximized: bool, dark: bool) -> Value {
+fn shell_state(
+    pinned: bool,
+    maximized: bool,
+    dark: Option<bool>,
+    tokens: &ThemeTokens,
+) -> Value {
     json!({
         "pinned": pinned,
         "maximized": maximized,
         "dark": dark,
+        "tokens": tokens,
     })
 }
 
@@ -81,14 +103,30 @@ mod tests {
     }
 
     #[test]
-    fn script_contains_boot_contract() {
-        let script = initialization_script(true, false, Language::En, true);
+    fn site_script_contract() {
+        let script = site_script();
         assert!(script.contains("window.__dscBoot"));
-        assert!(script.contains("window.__dscIcons"));
-        assert!(script.contains("\"pinned\":true"));
-        assert!(script.contains("\"dark\":true"));
-        assert!(script.contains("\"pinOff\":\"Pin on top\""));
+        assert!(script.contains("\"openExternal\":\"open-external\""));
         assert!(script.contains("window.__dscFocusComposer"));
         assert!(script.contains("data-ds-dark-theme"));
+        assert!(!script.contains("__dscIcons"));
+    }
+
+    #[test]
+    fn titlebar_boot_contract() {
+        let boot = titlebar_boot(true, false, Language::En, Some(true), &ThemeTokens::default());
+        assert!(boot.contains("window.__dscBoot"));
+        assert!(boot.contains("\"pinned\":true"));
+        assert!(boot.contains("\"dark\":true"));
+        assert!(boot.contains("\"pinOff\":\"Pin on top\""));
+        assert!(boot.contains("\"openSettings\":\"open-settings\""));
+        assert!(boot.contains("\"ready\":\"shell-ready\""));
+    }
+
+    #[test]
+    fn focus_script_invokes_composer() {
+        let script = focus_composer_script();
+        assert!(script.contains("typeof window.__dscFocusComposer"));
+        assert!(script.contains("window.__dscFocusComposer()"));
     }
 }

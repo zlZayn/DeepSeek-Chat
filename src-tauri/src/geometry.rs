@@ -1,4 +1,4 @@
-use tauri::{AppHandle, Monitor, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::{AppHandle, Monitor, PhysicalPosition, PhysicalSize, Window};
 
 use crate::constants::{DEFAULT_HEIGHT, DEFAULT_WIDTH, MIN_HEIGHT, MIN_WIDTH};
 use crate::settings::WindowGeometry;
@@ -16,7 +16,7 @@ pub struct Placement {
 }
 
 impl Placement {
-    pub fn apply(self, win: &WebviewWindow) {
+    pub fn apply(self, win: &Window) {
         let _ = win.set_size(PhysicalSize::new(self.width, self.height));
         let _ = win.set_position(PhysicalPosition::new(self.x, self.y));
     }
@@ -109,7 +109,7 @@ pub fn clamp(app: &AppHandle, geometry: WindowGeometry) -> Placement {
 }
 
 /// Pull a visible window back in range when it is summoned after display changes.
-pub fn clamp_visible(app: &AppHandle, win: &WebviewWindow) {
+pub fn clamp_visible(app: &AppHandle, win: &Window) {
     if win.is_minimized().unwrap_or(false) || win.is_maximized().unwrap_or(false) {
         return;
     }
@@ -131,7 +131,7 @@ pub fn clamp_visible(app: &AppHandle, win: &WebviewWindow) {
 }
 
 /// Snapshot the restorable bounds; minimized and maximized states keep the previous normal bounds.
-pub fn capture(win: &WebviewWindow) -> Option<WindowGeometry> {
+pub fn capture(win: &Window) -> Option<WindowGeometry> {
     if win.is_minimized().unwrap_or(false) || win.is_maximized().unwrap_or(false) {
         return None;
     }
