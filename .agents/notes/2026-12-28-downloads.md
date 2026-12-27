@@ -10,7 +10,7 @@
 ## 决策
 - 站点 webview 通过 Tauri `on_download` 接管下载：`Requested` 阶段按配置改写 `destination`，`Finished` 阶段发送页面提示并写 stderr 日志。
 - 新增 `Settings.download_dir: Option<String>`：保存时校验为绝对路径、可创建且可写；未配置、相对路径或目录不可用时保留 WebView2 默认下载位置（系统 Downloads）。
-- 配置目录可用时，同名文件按 `name (1).ext`、`name (2).ext` 递增到 `name (9999).ext`，不覆盖已有文件。
+- 保存目标目录（配置目录或默认 Downloads）内同名文件按 `name (1).ext`、`name (2).ext` 递增到 `name (9999).ext`，不覆盖已有文件。
 - 下载完成/失败时，Rust 通过 `window.__dscDownloadNotice` 在站点页面右下角显示自动消失的提示；文案由 `i18n.rs` 的 `download_done` / `download_failed` 生成，`inject/download.js` 仅负责展示。
 - 设置页「高级」提供下载位置文本输入与「恢复默认下载位置」重置；无效路径返回 `download_dir_invalid`；不提供原生目录选择器。
 

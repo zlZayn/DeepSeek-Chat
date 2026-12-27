@@ -19,7 +19,7 @@
 - 站点导航只放行配置域名的同根域，以及 `about` / `blob` / `data`；顶栏导航只放行本地页面与哨兵动作。
 - 外链、新窗口、`mailto` / `tel` 交系统默认浏览器。
 - 登录态、文件上传与页面缩放由站点 WebView 原生能力承担。
-- 下载经 Tauri `on_download` 接管：配置了 `Settings.download_dir` 且目录可用时保存到该目录，未配置或不可用时保留 WebView2 默认下载位置（系统 Downloads）；配置目录内同名文件加 ` (n)` 避免覆盖。
+- 下载经 Tauri `on_download` 接管：配置了 `Settings.download_dir` 且目录可用时保存到该目录，未配置或不可用时保留 WebView2 默认下载位置（系统 Downloads）；目标目录内同名文件加 ` (n)` 避免覆盖。
 - 下载完成或失败时，Rust 通过 `window.__dscDownloadNotice` 在站点页面右下角显示自动消失的提示，文案来自 `i18n.rs` 的 `download_done` / `download_failed`；不显示 WebView2 原生下载 UI。
 - 文案单一来源为 `src-tauri/src/i18n.rs`，托盘、顶栏、设置页与下载提示共用；设置页 HTML 仅作启动首帧中文回退。
 - Tauri capability 只声明设置页范围（窗口与 webview label 均为 `settings`），未授予权限；站点不授予 Tauri 权限。

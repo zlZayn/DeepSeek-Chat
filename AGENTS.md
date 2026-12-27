@@ -6,7 +6,7 @@
 - 版本号只维护在 `src-tauri/Cargo.toml`，遵循 SemVer；其余配置继承。
 - 深浅色以目标网站为唯一来源；顶栏与设置窗自动跟随，不新增主题设置项。
 - 主窗口动作只经哨兵导航协议；capability 只声明设置页范围且未授予权限，站点不授予 Tauri 权限。
-- 下载经 Tauri `on_download` 接管：`download_dir` 可用时保存到该目录并为同名文件加 ` (n)`；未配置或不可用时保留 WebView2 默认下载位置。
+- 下载经 Tauri `on_download` 接管：`download_dir` 可用时保存到该目录，否则保留 WebView2 默认下载位置；保存目标目录内的同名文件加 ` (n)`。
 - 提交信息按 `type(scope): summary`，例如 `docs(readme): add disclaimer`。
 - 模块索引与变更路由见 [src-tauri/src/README.md](src-tauri/src/README.md)。
 
