@@ -6,28 +6,8 @@
   const ACTION_BASE = boot.actionBase;
   const ACTIONS = boot.actions;
   const LOGO_PATH = boot.logoPath;
+  const LABELS = boot.labels || {};
   const SVG_NS = 'http://www.w3.org/2000/svg';
-
-  const STRINGS = {
-    zh: {
-      pinOn: '取消置顶',
-      pinOff: '置顶',
-      settings: '设置',
-      minimize: '最小化',
-      maximize: '最大化',
-      restore: '向下还原',
-      close: '关闭',
-    },
-    en: {
-      pinOn: 'Unpin',
-      pinOff: 'Pin on top',
-      settings: 'Settings',
-      minimize: 'Minimize',
-      maximize: 'Maximize',
-      restore: 'Restore down',
-      close: 'Close',
-    },
-  };
 
   // Window control glyphs authored to match the DSH 16px, 1px-stroke product set.
   const CUSTOM_ICONS = {
@@ -181,7 +161,7 @@ body {
 }
 #__dsc_bar svg { display: block; pointer-events: none; }`;
 
-  const state = Object.assign({ pinned: false, maximized: false, lang: 'zh' }, boot.state);
+  const state = Object.assign({ pinned: false, maximized: false }, boot.state);
   let dark = false;
   let bar = null;
   let controls = null;
@@ -260,18 +240,17 @@ body {
 
   function applyState() {
     if (!bar) return;
-    const text = STRINGS[state.lang] || STRINGS.zh;
     bar.classList.toggle('dsc-dark', dark);
 
     controls.pin.classList.toggle('dsc-active', Boolean(state.pinned));
     controls.pin.setAttribute('aria-pressed', String(Boolean(state.pinned)));
     controls.pin.replaceChildren(svgIcon(state.pinned ? 'pinFill' : 'pin'));
-    setLabel(controls.pin, state.pinned ? text.pinOn : text.pinOff);
-    setLabel(controls.settings, text.settings);
-    setLabel(controls.minimize, text.minimize);
-    setLabel(controls.close, text.close);
+    setLabel(controls.pin, state.pinned ? LABELS.pinOn : LABELS.pinOff);
+    setLabel(controls.settings, LABELS.settings);
+    setLabel(controls.minimize, LABELS.minimize);
+    setLabel(controls.close, LABELS.close);
 
-    setLabel(controls.maximize, state.maximized ? text.restore : text.maximize);
+    setLabel(controls.maximize, state.maximized ? LABELS.restoreDown : LABELS.maximize);
     controls.maximize.replaceChildren(svgIcon(state.maximized ? 'restore' : 'maximize'));
   }
 
@@ -327,6 +306,7 @@ body {
   window.__dscShell = {
     update(next) {
       if (!next) return;
+      if (next.labels) Object.assign(LABELS, next.labels);
       Object.assign(state, next);
       applyState();
     },

@@ -1,11 +1,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 use crate::constants::{
     APP_NAME, SETTINGS_HEIGHT, SETTINGS_PAGE, SETTINGS_WIDTH, SETTINGS_WINDOW,
 };
+use crate::window;
 
 static OPENING: AtomicBool = AtomicBool::new(false);
 const REVEAL_FALLBACK_MS: u64 = 1500;
@@ -17,7 +18,7 @@ const MAX_SCALE: f64 = 4.0;
 
 pub fn open(app: &AppHandle) {
     if let Some(win) = app.get_webview_window(SETTINGS_WINDOW) {
-        reveal(&win);
+        window::reveal(&win);
         return;
     }
     if OPENING.swap(true, Ordering::SeqCst) {
@@ -68,17 +69,8 @@ pub fn fit(app: &AppHandle, height: f64, scale: f64) -> Result<(), String> {
     win.set_size(PhysicalSize::new(width, height))
         .map_err(|err| err.to_string())?;
     let _ = win.center();
-    if !win.is_visible().unwrap_or(false) {
-        let _ = win.show();
-    }
-    let _ = win.set_focus();
+    window::reveal(&win);
     Ok(())
-}
-
-fn reveal(win: &WebviewWindow) {
-    let _ = win.unminimize();
-    let _ = win.show();
-    let _ = win.set_focus();
 }
 
 fn spawn_reveal_fallback(handle: AppHandle) {
@@ -88,7 +80,7 @@ fn spawn_reveal_fallback(handle: AppHandle) {
         if let Some(win) = handle.get_webview_window(SETTINGS_WINDOW) {
             if !win.is_visible().unwrap_or(true) {
                 let _ = win.center();
-                reveal(&win);
+                window::reveal(&win);
             }
         }
     });

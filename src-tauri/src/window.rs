@@ -69,16 +69,18 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<WebviewW
     Ok(win)
 }
 
+pub fn reveal(win: &WebviewWindow) {
+    let _ = win.unminimize();
+    let _ = win.show();
+    let _ = win.set_focus();
+}
+
 pub fn show(app: &AppHandle) {
     let Some(win) = main_window(app) else {
         return;
     };
     geometry::clamp_visible(app, &win);
-    if win.is_minimized().unwrap_or(false) {
-        let _ = win.unminimize();
-    }
-    let _ = win.show();
-    let _ = win.set_focus();
+    reveal(&win);
     tray::refresh(app);
 }
 

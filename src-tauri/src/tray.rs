@@ -4,6 +4,7 @@ use tauri::{AppHandle, Manager, Wry};
 
 use crate::commands;
 use crate::constants::{APP_NAME, TRAY_ID};
+use crate::i18n;
 use crate::settings::AppState;
 use crate::{settings_window, window};
 
@@ -14,39 +15,33 @@ const MENU_QUIT: &str = "quit";
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let settings = app.state::<AppState>().snapshot();
-    let lang = settings.language;
+    let labels = i18n::labels(settings.language);
     let visible = window::main_window(app)
         .map(|win| win.is_visible().unwrap_or(false))
         .unwrap_or(false);
     let toggle_label = if visible {
-        lang.text("隐藏窗口", "Hide Window")
+        labels.hide_window
     } else {
-        lang.text("打开窗口", "Open Window")
+        labels.open_window
     };
 
     let toggle = MenuItem::with_id(app, MENU_TOGGLE, toggle_label, true, None::<&str>)?;
     let settings_item = MenuItem::with_id(
         app,
         MENU_SETTINGS,
-        lang.text("设置…", "Settings…"),
+        labels.settings_menu,
         true,
         None::<&str>,
     )?;
     let autostart_item = CheckMenuItem::with_id(
         app,
         MENU_AUTOSTART,
-        lang.text("开机自启", "Launch at login"),
+        labels.autostart,
         true,
         settings.autostart,
         None::<&str>,
     )?;
-    let quit_item = MenuItem::with_id(
-        app,
-        MENU_QUIT,
-        lang.text("退出", "Quit"),
-        true,
-        None::<&str>,
-    )?;
+    let quit_item = MenuItem::with_id(app, MENU_QUIT, labels.quit, true, None::<&str>)?;
 
     Menu::with_items(
         app,

@@ -1,6 +1,7 @@
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::constants::{self, action, APP_NAME, ACTION_PREFIX};
+use crate::i18n;
 use crate::settings::Language;
 
 /// Initialization script shared by every page loaded in the main webview.
@@ -20,11 +21,8 @@ pub fn initialization_script(pinned: bool, maximized: bool, language: Language) 
             "togglePin": action::TOGGLE_PIN,
         },
         "logoPath": logo_path(),
-        "state": {
-            "pinned": pinned,
-            "maximized": maximized,
-            "lang": language.code(),
-        },
+        "labels": i18n::labels(language),
+        "state": shell_state(pinned, maximized),
     });
     format!(
         "window.__dscBoot = {boot};\n{}\n{}\n{}",
@@ -35,12 +33,16 @@ pub fn initialization_script(pinned: bool, maximized: bool, language: Language) 
 }
 
 pub fn update_script(pinned: bool, maximized: bool, language: Language) -> String {
-    let update = json!({
+    let mut update = shell_state(pinned, maximized);
+    update["labels"] = json!(i18n::labels(language));
+    format!("window.__dscShell && window.__dscShell.update({update});")
+}
+
+fn shell_state(pinned: bool, maximized: bool) -> Value {
+    json!({
         "pinned": pinned,
         "maximized": maximized,
-        "lang": language.code(),
-    });
-    format!("window.__dscShell && window.__dscShell.update({update});")
+    })
 }
 
 fn logo_path() -> &'static str {
@@ -71,6 +73,6 @@ mod tests {
         assert!(script.contains("window.__dscBoot"));
         assert!(script.contains("window.__dscIcons"));
         assert!(script.contains("\"pinned\":true"));
-        assert!(script.contains("\"lang\":\"en\""));
+        assert!(script.contains("\"pinOff\":\"Pin on top\""));
     }
 }

@@ -1,14 +1,13 @@
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 use crate::constants::DEFAULT_URL;
+use crate::hotkey;
+use crate::i18n::{self, Labels};
 use crate::settings::{clean_url, default_url, validate_url, AppState, Language};
 use crate::{settings_window, tray, window};
 
-const ERR_HOTKEY_INVALID: &str = "invalid";
-const ERR_HOTKEY_UNAVAILABLE: &str = "unavailable";
 const ERR_INVALID_URL: &str = "invalid_url";
 const ERR_INVALID_LANGUAGE: &str = "invalid_language";
 
@@ -20,6 +19,7 @@ pub struct SettingsDto {
     pub hotkey: Option<String>,
     pub autostart: bool,
     pub language: Language,
+    pub labels: Labels,
     pub version: String,
 }
 
@@ -31,13 +31,8 @@ fn dto(app: &AppHandle, state: &AppState) -> SettingsDto {
         hotkey: settings.hotkey,
         autostart: settings.autostart,
         language: settings.language,
+        labels: i18n::labels(settings.language).clone(),
         version: app.package_info().version.to_string(),
-    }
-}
-
-fn restore_shortcut(app: &AppHandle, hotkey: Option<&str>) {
-    if let Some(hotkey) = hotkey {
-        let _ = app.global_shortcut().register(hotkey);
     }
 }
 
@@ -56,25 +51,8 @@ pub fn set_hotkey(
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty());
     let previous = state.snapshot().hotkey;
-    if previous == next {
-        return Ok(dto(&app, &state));
-    }
-
-    if let Some(old) = previous.as_deref() {
-        let _ = app.global_shortcut().unregister(old);
-    }
-    if let Some(new) = next.as_deref() {
-        if new.parse::<Shortcut>().is_err() {
-            restore_shortcut(&app, previous.as_deref());
-            return Err(ERR_HOTKEY_INVALID.to_string());
-        }
-        if let Err(err) = app.global_shortcut().register(new) {
-            eprintln!("failed to register shortcut {new}: {err}");
-            restore_shortcut(&app, previous.as_deref());
-            return Err(ERR_HOTKEY_UNAVAILABLE.to_string());
-        }
-    }
-
+    hotkey::replace(&app, previous.as_deref(), next.as_deref())
+        .map_err(|err| err.code().to_string())?;
     state.update(|settings| settings.hotkey = next);
     Ok(dto(&app, &state))
 }
@@ -146,9 +124,7 @@ pub fn reset_settings(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<SettingsDto, String> {
-    if let Some(hotkey) = state.snapshot().hotkey.as_deref() {
-        let _ = app.global_shortcut().unregister(hotkey);
-    }
+    hotkey::unregister(&app, state.snapshot().hotkey.as_deref());
     let _ = app.autolaunch().disable();
 
     let url = default_url();

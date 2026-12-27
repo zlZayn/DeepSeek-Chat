@@ -4,57 +4,13 @@
   const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
   const currentWindow = () => window.__TAURI__.window.getCurrentWindow();
 
-  const I18N = {
-    zh: {
-      appTitle: '设置',
-      groupGeneral: '通用',
-      groupAdvanced: '高级',
-      shortcut: '全局快捷键',
-      shortcutUnset: '未设置',
-      shortcutRecording: '按下快捷键…',
-      shortcutInvalid: '需搭配 Ctrl、Alt 或 Shift',
-      shortcutTaken: '快捷键已被占用',
-      shortcutUnsupported: '不支持该按键',
-      clear: '清除',
-      autostart: '开机自启',
-      language: '界面语言',
-      targetUrl: '目标网址',
-      urlReset: '恢复默认网址',
-      urlInvalid: '请输入有效网址',
-      restore: '恢复默认',
-      restored: '已恢复默认设置',
-      saveFailed: '保存失败',
-      close: '关闭',
-    },
-    en: {
-      appTitle: 'Settings',
-      groupGeneral: 'General',
-      groupAdvanced: 'Advanced',
-      shortcut: 'Global shortcut',
-      shortcutUnset: 'Not set',
-      shortcutRecording: 'Press shortcut…',
-      shortcutInvalid: 'Combine with Ctrl, Alt, or Shift',
-      shortcutTaken: 'Shortcut already in use',
-      shortcutUnsupported: 'Unsupported key',
-      clear: 'Clear',
-      autostart: 'Launch at login',
-      language: 'Language',
-      targetUrl: 'Target URL',
-      urlReset: 'Reset URL',
-      urlInvalid: 'Enter a valid URL',
-      restore: 'Restore defaults',
-      restored: 'Defaults restored',
-      saveFailed: "Couldn't save",
-      close: 'Close',
-    },
-  };
-
   let state = {
     url: '',
     defaultUrl: '',
     hotkey: null,
     autostart: false,
     language: 'zh',
+    labels: {},
     version: '',
   };
   let recording = false;
@@ -82,7 +38,7 @@
   };
 
   function dict() {
-    return I18N[state.language] || I18N.zh;
+    return state.labels;
   }
 
   function normalize(dto) {
@@ -93,13 +49,13 @@
       hotkey: dto.hotkey || null,
       autostart: Boolean(dto.autostart),
       language: dto.language === 'en' ? 'en' : 'zh',
+      labels: dto.labels || {},
       version: dto.version || '',
     };
   }
 
   function applyDto(dto) {
     state = normalize(dto);
-    return state;
   }
 
   function showToast(message) {
@@ -121,11 +77,12 @@
       );
       const chrome = el.header.getBoundingClientRect().height + el.footer.getBoundingClientRect().height;
       const height = Math.ceil(chrome + padding + groupsHeight + gap * Math.max(0, groups.length - 1)) + 2;
-      const result = invoke('fit_settings_window', {
-        height,
-        scale: window.devicePixelRatio || 1,
-      });
-      if (result && typeof result.catch === 'function') result.catch(() => {});
+      Promise.resolve(
+        invoke('fit_settings_window', {
+          height,
+          scale: window.devicePixelRatio || 1,
+        }),
+      ).catch(() => {});
     } catch (_) {}
   }
 
@@ -215,7 +172,7 @@
     const method = active ? 'addEventListener' : 'removeEventListener';
     window[method]('keydown', onRecordKeyDown, true);
     window[method]('keyup', swallowKey, true);
-    window[method]('blur', cancelRecording);
+    window[method]('blur', stopRecording);
   }
 
   function startRecording() {
@@ -231,10 +188,6 @@
     recording = false;
     recordingListeners(false);
     renderHotkey();
-  }
-
-  function cancelRecording() {
-    stopRecording();
   }
 
   function hotkeyErrorMessage(code) {
@@ -265,7 +218,7 @@
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      cancelRecording();
+      stopRecording();
       return;
     }
     event.preventDefault();
@@ -389,7 +342,7 @@
     });
 
     el.restoreBtn.addEventListener('click', () => {
-      cancelRecording();
+      stopRecording();
       invoke('reset_settings')
         .then((dto) => {
           applyDto(dto);

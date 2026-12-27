@@ -32,13 +32,6 @@ impl Language {
             Self::En => "en",
         }
     }
-
-    pub fn text<'a>(self, zh: &'a str, en: &'a str) -> &'a str {
-        match self {
-            Self::Zh => zh,
-            Self::En => en,
-        }
-    }
 }
 
 impl Default for Language {

@@ -1,6 +1,8 @@
 mod commands;
 mod constants;
 mod geometry;
+mod hotkey;
+mod i18n;
 mod injected;
 mod navigation;
 mod settings;
@@ -10,7 +12,7 @@ mod window;
 
 use tauri::Manager;
 use tauri_plugin_autostart::ManagerExt;
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::ShortcutState;
 
 use crate::constants::AUTOSTART_ARG;
 use crate::settings::AppState;
@@ -67,9 +69,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     window::create_main_window(&handle, !launch_hidden)?;
     tray::refresh(&handle);
 
-    if let Some(hotkey) = settings.hotkey.as_deref() {
-        if let Err(err) = handle.global_shortcut().register(hotkey) {
-            eprintln!("failed to register saved shortcut {hotkey}: {err}");
+    if let Some(accelerator) = settings.hotkey.as_deref() {
+        if let Err(err) = hotkey::register(&handle, accelerator) {
+            eprintln!("failed to register saved shortcut {accelerator}: {:?}", err.code());
         }
     }
     Ok(())
