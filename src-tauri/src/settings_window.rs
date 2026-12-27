@@ -159,7 +159,11 @@ pub fn fit(app: &AppHandle, height: f64) -> Result<(), String> {
     let win = app
         .get_window(SETTINGS_WINDOW)
         .ok_or_else(|| "settings window not found".to_string())?;
-    let height = height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+    let height = if height.is_finite() {
+        height.clamp(MIN_HEIGHT, MAX_HEIGHT)
+    } else {
+        stored_height()
+    };
     if let Ok(mut stored) = CONTENT_HEIGHT.lock() {
         *stored = height;
     }
