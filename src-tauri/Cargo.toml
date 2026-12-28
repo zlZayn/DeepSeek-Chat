@@ -1,6 +1,6 @@
 [package]
 name = "deepseek-chat"
-version = "1.6.1"
+version = "1.6.2"
 description = "A lightweight, native-feeling desktop app for DeepSeek Chat with a global shortcut."
 authors = ["speak"]
 license = "MIT"
