@@ -34,3 +34,7 @@ Skip the `cargo fetch` line when dependencies are already cached. `scripts/build
 Tauri 2 · Rust · WebView2 / WKWebView · Vanilla HTML/CSS/JS
 
 Maintainer and release guide → [AGENTS.md](AGENTS.md).
+
+## License
+
+Released under the [MIT License](LICENSE). © 2026 zlzayn

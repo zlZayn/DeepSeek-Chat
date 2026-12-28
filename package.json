@@ -1,6 +1,7 @@
 {
   "name": "deepseek-chat",
   "private": true,
+  "license": "MIT",
   "description": "A minimal, elegant desktop window for DeepSeek Chat",
   "scripts": {
     "tauri": "tauri",
