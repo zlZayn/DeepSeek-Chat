@@ -1,6 +1,6 @@
 # DeepSeek Chat
 
-A quiet, native-feeling desktop window for [DeepSeek Chat](https://chat.deepseek.com). It opens straight to the conversation, stays lightweight, and gets out of the way.
+A lightweight, native-feeling desktop app for [DeepSeek Chat](https://chat.deepseek.com). It opens straight to the conversation; close it to the tray, and a global shortcut brings it back from anywhere.
 
 > Unofficial personal project, not affiliated with DeepSeek. All trademarks belong to their respective owners.
 

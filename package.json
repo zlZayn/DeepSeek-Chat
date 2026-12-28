@@ -2,7 +2,7 @@
   "name": "deepseek-chat",
   "private": true,
   "license": "MIT",
-  "description": "A minimal, elegant desktop window for DeepSeek Chat",
+  "description": "A lightweight, native-feeling desktop app for DeepSeek Chat with a global shortcut.",
   "scripts": {
     "tauri": "tauri",
     "dev": "node scripts/build.mjs dev",
