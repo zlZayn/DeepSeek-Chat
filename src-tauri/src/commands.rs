@@ -205,6 +205,7 @@ pub fn hide_settings(app: AppHandle) {
 
 #[tauri::command]
 pub fn set_shortcut_recording(app: AppHandle, active: bool) {
+    hotkey::set_recording(&app, active);
     #[cfg(target_os = "macos")]
     crate::macos_menu::set_recording(&app, active);
     #[cfg(not(target_os = "macos"))]

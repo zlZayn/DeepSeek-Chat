@@ -146,6 +146,17 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Hotkey state is serialized on the main thread, so background hide paths
+/// must marshal the recording cleanup there.
+fn clear_recording_on_main(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        crate::hotkey::set_recording(&handle, false);
+        #[cfg(target_os = "macos")]
+        crate::macos_menu::ensure_installed(&handle);
+    });
+}
+
 /// Withdraw the popover when the main window hides or minimizes.
 pub fn hide(app: &AppHandle) {
     if DIALOG_ACTIVE.load(Ordering::SeqCst) {
@@ -159,6 +170,7 @@ pub fn hide(app: &AppHandle) {
 }
 
 fn hide_now(app: &AppHandle) {
+    clear_recording_on_main(app);
     WANTED.store(false, Ordering::SeqCst);
     REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
     clear_blur_mark();
@@ -419,6 +431,7 @@ fn schedule_blur_hide(app: AppHandle) {
         if let Some(win) = app.get_window(SETTINGS_WINDOW) {
             if win.is_visible().unwrap_or(false) && !win.is_focused().unwrap_or(false) {
                 WANTED.store(false, Ordering::SeqCst);
+                clear_recording_on_main(&app);
                 if let Ok(mut at) = BLUR_HIDDEN.lock() {
                     *at = Some(Instant::now());
                 }

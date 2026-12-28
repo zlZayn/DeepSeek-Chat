@@ -37,7 +37,7 @@ pub fn run() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
-                    if event.state() == ShortcutState::Pressed {
+                    if event.state() == ShortcutState::Pressed && !hotkey::is_recording() {
                         window::toggle_from_hotkey(app);
                     }
                 })

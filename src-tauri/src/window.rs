@@ -293,7 +293,8 @@ pub fn toggle_from_tray(app: &AppHandle) {
     }
 }
 
-/// A global shortcut should hide only when the window is already in front.
+/// A global shortcut hides the app when the main window is in front or the
+/// settings popover is open; otherwise it brings the main window forward.
 pub fn toggle_from_hotkey(app: &AppHandle) {
     let Some(win) = main_window(app) else {
         return;
@@ -301,11 +302,15 @@ pub fn toggle_from_hotkey(app: &AppHandle) {
     let visible = win.is_visible().unwrap_or(false);
     let minimized = win.is_minimized().unwrap_or(false);
     let focused = win.is_focused().unwrap_or(false);
-    if visible && !minimized && focused {
+    if hotkey_hides(visible, minimized, focused, settings_window::is_open()) {
         hide(app);
     } else {
         show(app);
     }
+}
+
+fn hotkey_hides(visible: bool, minimized: bool, focused: bool, settings_open: bool) -> bool {
+    visible && !minimized && (focused || settings_open)
 }
 
 pub fn navigate(app: &AppHandle, url: Url) -> tauri::Result<()> {
@@ -447,5 +452,19 @@ fn sync_minimized_state(app: &AppHandle) {
             settings_window::hide(app);
         }
         tray::refresh(app);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hotkey_hides_frontmost_or_settings_open_window() {
+        assert!(hotkey_hides(true, false, true, false));
+        assert!(hotkey_hides(true, false, false, true));
+        assert!(!hotkey_hides(true, false, false, false));
+        assert!(!hotkey_hides(false, false, true, false));
+        assert!(!hotkey_hides(true, true, true, true));
     }
 }

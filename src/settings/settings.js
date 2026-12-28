@@ -141,7 +141,7 @@
   }
 
   function setShortcutRecording(active) {
-    invoke('set_shortcut_recording', { active }).catch(() => {});
+    return invoke('set_shortcut_recording', { active });
   }
 
   function showToast(key) {
@@ -362,17 +362,22 @@
   function startRecording() {
     if (recording) return;
     recording = true;
-    setShortcutRecording(true);
     setHotkeyError('');
     renderHotkey();
     recordingListeners(true);
+    setShortcutRecording(true).catch(() => {
+      if (!recording) return;
+      stopRecording();
+      showToast('saveFailed');
+    });
   }
 
   function stopRecording() {
     if (!recording) return;
     recording = false;
-    setShortcutRecording(false);
+    setShortcutRecording(false).catch(() => {});
     recordingListeners(false);
+    setHotkeyError('');
     renderHotkey();
   }
 
@@ -392,7 +397,7 @@
   function submitHotkey(accelerator) {
     recordingListeners(false);
     recording = false;
-    setShortcutRecording(false);
+    setShortcutRecording(false).catch(() => {});
     invoke('set_hotkey', { accelerator })
       .then((dto) => {
         applyDto(dto);
