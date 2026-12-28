@@ -659,7 +659,7 @@ dependencies = [
 
 [[package]]
 name = "deepseek-chat"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "objc2",
  "objc2-app-kit",
