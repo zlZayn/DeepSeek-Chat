@@ -23,6 +23,8 @@ static REVEAL_GENERATION: AtomicU64 = AtomicU64::new(0);
 static REFIT_GUARD: AtomicBool = AtomicBool::new(false);
 static BLUR_HIDDEN: Mutex<Option<Instant>> = Mutex::new(None);
 static CONTENT_HEIGHT: Mutex<f64> = Mutex::new(0.0);
+static DIALOG_ACTIVE: AtomicBool = AtomicBool::new(false);
+static PENDING_HIDE: AtomicBool = AtomicBool::new(false);
 const REVEAL_FALLBACK_MS: u64 = 1500;
 const BLUR_HIDE_DELAY_MS: u64 = 160;
 const GEAR_REOPEN_GUARD_MS: u64 = 150;
@@ -146,6 +148,17 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
 
 /// Withdraw the popover when the main window hides or minimizes.
 pub fn hide(app: &AppHandle) {
+    if DIALOG_ACTIVE.load(Ordering::SeqCst) {
+        PENDING_HIDE.store(true, Ordering::SeqCst);
+        if DIALOG_ACTIVE.load(Ordering::SeqCst) {
+            return;
+        }
+        PENDING_HIDE.store(false, Ordering::SeqCst);
+    }
+    hide_now(app);
+}
+
+fn hide_now(app: &AppHandle) {
     WANTED.store(false, Ordering::SeqCst);
     REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
     clear_blur_mark();
@@ -154,6 +167,35 @@ pub fn hide(app: &AppHandle) {
     }
     #[cfg(target_os = "macos")]
     crate::macos_menu::ensure_installed(app);
+}
+
+/// Keeps the popover visible while a native file dialog owns focus and
+/// applies any hide request that arrived in the meantime when the dialog ends.
+pub struct DialogGuard {
+    app: AppHandle,
+}
+
+impl DialogGuard {
+    pub fn acquire(app: &AppHandle) -> Option<Self> {
+        DIALOG_ACTIVE
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .ok()
+            .map(|_| Self { app: app.clone() })
+    }
+}
+
+pub fn dialog_active() -> bool {
+    DIALOG_ACTIVE.load(Ordering::SeqCst)
+}
+
+impl Drop for DialogGuard {
+    fn drop(&mut self) {
+        DIALOG_ACTIVE.store(false, Ordering::SeqCst);
+        REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
+        if PENDING_HIDE.swap(false, Ordering::SeqCst) {
+            hide(&self.app);
+        }
+    }
 }
 
 pub fn sync_theme(app: &AppHandle) {
@@ -369,6 +411,9 @@ fn schedule_blur_hide(app: AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(BLUR_HIDE_DELAY_MS));
         if REVEAL_GENERATION.load(Ordering::SeqCst) != generation {
+            return;
+        }
+        if DIALOG_ACTIVE.load(Ordering::SeqCst) {
             return;
         }
         if let Some(win) = app.get_window(SETTINGS_WINDOW) {

@@ -49,6 +49,7 @@ pub fn run() {
             commands::set_language,
             commands::set_url,
             commands::set_download_dir,
+            commands::pick_download_dir,
             commands::fit_settings_window,
             commands::hide_settings,
             commands::reset_settings,

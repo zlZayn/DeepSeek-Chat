@@ -26,6 +26,10 @@
   let languageMenuOpen = false;
   let languageSaving = false;
   let languageRequest = 0;
+  let languageScrollDrag = null;
+  let languageScrollTimer = 0;
+  let languageScrollFrame = 0;
+  let pickingDownloadDir = false;
 
   const $ = (id) => document.getElementById(id);
 
@@ -37,6 +41,9 @@
     languageButton: $('languageButton'),
     languageValue: $('languageValue'),
     languageMenu: $('languageMenu'),
+    languageScroll: $('languageScroll'),
+    languageGutter: $('languageGutter'),
+    languageThumb: $('languageThumb'),
     hotkeyBtn: $('hotkeyBtn'),
     hotkeyClear: $('hotkeyClear'),
     hotkeyError: $('hotkeyError'),
@@ -45,6 +52,7 @@
     urlReset: $('urlReset'),
     urlError: $('urlError'),
     downloadInput: $('downloadInput'),
+    downloadBrowse: $('downloadBrowse'),
     downloadReset: $('downloadReset'),
     downloadError: $('downloadError'),
     restoreBtn: $('restoreBtn'),
@@ -433,6 +441,23 @@
       });
   }
 
+  function chooseDownloadDir() {
+    if (pickingDownloadDir) return;
+    pickingDownloadDir = true;
+    invoke('pick_download_dir')
+      .then((path) => {
+        if (!path || typeof path !== 'string') return;
+        el.downloadInput.value = path;
+        commitDownload();
+      })
+      .catch((err) => {
+        if (errorCode(err) !== 'dialog_busy') showToast('saveFailed');
+      })
+      .finally(() => {
+        pickingDownloadDir = false;
+      });
+  }
+
   function positionLanguageMenu() {
     el.languageMenu.style.visibility = 'hidden';
     el.languageMenu.style.maxHeight = 'none';
@@ -459,6 +484,102 @@
     el.languageMenu.style.visibility = 'visible';
   }
 
+  function updateLanguageScrollbar() {
+    if (!languageMenuOpen) return;
+    const viewport = el.languageScroll;
+    const gutter = el.languageGutter;
+    const thumb = el.languageThumb;
+    const clientHeight = viewport.clientHeight;
+    const scrollHeight = viewport.scrollHeight;
+    if (clientHeight <= 0 || scrollHeight <= clientHeight + 1) {
+      el.languageMenu.classList.remove('is-scrollable', 'is-scrolling');
+      return;
+    }
+    el.languageMenu.classList.add('is-scrollable');
+    const trackHeight = gutter.clientHeight;
+    if (trackHeight <= 0) return;
+    const thumbHeight = Math.max(
+      24,
+      Math.min(trackHeight, Math.round((clientHeight / scrollHeight) * trackHeight)),
+    );
+    const maxTop = Math.max(0, trackHeight - thumbHeight);
+    const maxScroll = Math.max(1, scrollHeight - clientHeight);
+    const scrollTop = Math.max(0, Math.min(maxScroll, viewport.scrollTop));
+    const top = maxTop > 0 ? Math.round((scrollTop / maxScroll) * maxTop) : 0;
+    thumb.style.height = `${thumbHeight}px`;
+    thumb.style.transform = `translateY(${top}px)`;
+  }
+
+  function queueLanguageScrollbar() {
+    if (languageScrollFrame) return;
+    languageScrollFrame = window.requestAnimationFrame(() => {
+      languageScrollFrame = 0;
+      updateLanguageScrollbar();
+    });
+  }
+
+  function onLanguageScroll() {
+    if (!languageMenuOpen) return;
+    el.languageMenu.classList.add('is-scrolling');
+    window.clearTimeout(languageScrollTimer);
+    languageScrollTimer = window.setTimeout(() => {
+      el.languageMenu.classList.remove('is-scrolling');
+    }, 80);
+    updateLanguageScrollbar();
+  }
+
+  function onLanguageThumbPointerDown(event) {
+    if (!languageMenuOpen || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const trackHeight = el.languageGutter.clientHeight;
+    const thumbRect = el.languageThumb.getBoundingClientRect();
+    const maxTop = trackHeight - thumbRect.height;
+    if (maxTop <= 0) return;
+    event.preventDefault();
+    languageScrollDrag = {
+      pointerId: event.pointerId,
+      gutterTop: el.languageGutter.getBoundingClientRect().top,
+      grabOffset: event.clientY - thumbRect.top,
+      thumbHeight: thumbRect.height,
+      trackHeight,
+      maxScroll: Math.max(1, el.languageScroll.scrollHeight - el.languageScroll.clientHeight),
+    };
+    el.languageMenu.classList.add('is-dragging');
+    window.addEventListener('pointermove', onLanguageThumbPointerMove);
+    window.addEventListener('pointerup', stopLanguageScrollDrag);
+    window.addEventListener('pointercancel', stopLanguageScrollDrag);
+    window.addEventListener('blur', stopLanguageScrollDrag);
+  }
+
+  function onLanguageThumbPointerMove(event) {
+    if (!languageScrollDrag || event.pointerId !== languageScrollDrag.pointerId) return;
+    event.preventDefault();
+    const drag = languageScrollDrag;
+    const top = Math.max(
+      0,
+      Math.min(
+        drag.trackHeight - drag.thumbHeight,
+        event.clientY - drag.gutterTop - drag.grabOffset,
+      ),
+    );
+    const maxTop = Math.max(1, drag.trackHeight - drag.thumbHeight);
+    el.languageScroll.scrollTop = (drag.maxScroll * top) / maxTop;
+    updateLanguageScrollbar();
+  }
+
+  function stopLanguageScrollDrag(event) {
+    if (!languageScrollDrag) return;
+    if (event && event.pointerId !== undefined && event.pointerId !== languageScrollDrag.pointerId) {
+      return;
+    }
+    languageScrollDrag = null;
+    window.removeEventListener('pointermove', onLanguageThumbPointerMove);
+    window.removeEventListener('pointerup', stopLanguageScrollDrag);
+    window.removeEventListener('pointercancel', stopLanguageScrollDrag);
+    window.removeEventListener('blur', stopLanguageScrollDrag);
+    el.languageMenu.classList.remove('is-dragging');
+    updateLanguageScrollbar();
+  }
+
   function openLanguageMenu() {
     if (languageMenuOpen || languageSaving) return;
     if (recording) stopRecording();
@@ -471,10 +592,19 @@
       selected.focus({ preventScroll: true });
       selected.scrollIntoView({ block: 'nearest' });
     }
+    updateLanguageScrollbar();
+    queueLanguageScrollbar();
   }
 
   function closeLanguageMenu(restoreFocus) {
     if (!languageMenuOpen) return;
+    stopLanguageScrollDrag();
+    window.clearTimeout(languageScrollTimer);
+    if (languageScrollFrame) {
+      window.cancelAnimationFrame(languageScrollFrame);
+      languageScrollFrame = 0;
+    }
+    el.languageMenu.classList.remove('is-scrollable', 'is-scrolling', 'is-dragging');
     languageMenuOpen = false;
     el.languageMenu.hidden = true;
     el.languageButton.setAttribute('aria-expanded', 'false');
@@ -553,6 +683,9 @@
         closeLanguageMenu(true);
       }
     });
+    el.languageScroll.addEventListener('scroll', onLanguageScroll, { passive: true });
+    el.languageMenu.addEventListener('focusin', queueLanguageScrollbar);
+    el.languageThumb.addEventListener('pointerdown', onLanguageThumbPointerDown);
     document.addEventListener(
       'pointerdown',
       (event) => {
@@ -639,6 +772,8 @@
       el.downloadInput.value = '';
       commitDownload();
     });
+
+    el.downloadBrowse.addEventListener('click', chooseDownloadDir);
 
     el.restoreBtn.addEventListener('click', () => {
       stopRecording();

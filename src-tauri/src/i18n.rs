@@ -23,6 +23,7 @@ pub struct Labels {
     pub url_invalid: &'static str,
     pub download_dir: &'static str,
     pub download_dir_reset: &'static str,
+    pub download_dir_choose: &'static str,
     pub download_dir_invalid: &'static str,
     pub restore: &'static str,
     pub restored: &'static str,
@@ -59,6 +60,7 @@ const ZH: Labels = Labels {
     url_invalid: "请输入有效网址",
     download_dir: "下载位置",
     download_dir_reset: "恢复默认下载位置",
+    download_dir_choose: "选择文件夹",
     download_dir_invalid: "路径无效或不可写",
     restore: "恢复默认",
     restored: "已恢复默认设置",
@@ -95,6 +97,7 @@ const EN: Labels = Labels {
     url_invalid: "Enter a valid URL",
     download_dir: "Download location",
     download_dir_reset: "Use default download location",
+    download_dir_choose: "Choose folder",
     download_dir_invalid: "Path is invalid or not writable",
     restore: "Restore defaults",
     restored: "Defaults restored",
@@ -131,6 +134,7 @@ const JA: Labels = Labels {
     url_invalid: "有効な URL を入力してください",
     download_dir: "ダウンロード先",
     download_dir_reset: "デフォルトのダウンロード先に戻す",
+    download_dir_choose: "フォルダーを選択",
     download_dir_invalid: "パスが無効か、書き込みできません",
     restore: "デフォルトに戻す",
     restored: "デフォルト設定に戻しました",
@@ -166,6 +170,7 @@ const KO: Labels = Labels {
     url_invalid: "올바른 URL을 입력하세요",
     download_dir: "다운로드 위치",
     download_dir_reset: "기본 다운로드 위치 사용",
+    download_dir_choose: "폴더 선택",
     download_dir_invalid: "경로가 유효하지 않거나 쓸 수 없습니다",
     restore: "기본값 복원",
     restored: "기본값으로 복원됨",
@@ -201,6 +206,7 @@ const ES: Labels = Labels {
     url_invalid: "Introduce una URL válida",
     download_dir: "Ubicación de descargas",
     download_dir_reset: "Usar ubicación de descargas predeterminada",
+    download_dir_choose: "Elegir carpeta",
     download_dir_invalid: "La ruta no es válida o no se puede escribir",
     restore: "Restaurar valores predeterminados",
     restored: "Valores predeterminados restaurados",
@@ -236,6 +242,7 @@ const FR: Labels = Labels {
     url_invalid: "Saisissez une URL valide",
     download_dir: "Dossier de téléchargement",
     download_dir_reset: "Utiliser le dossier de téléchargement par défaut",
+    download_dir_choose: "Choisir un dossier",
     download_dir_invalid: "Chemin non valide ou inaccessible en écriture",
     restore: "Rétablir les paramètres par défaut",
     restored: "Paramètres par défaut rétablis",
@@ -271,6 +278,7 @@ const DE: Labels = Labels {
     url_invalid: "Bitte eine gültige URL eingeben",
     download_dir: "Downloadordner",
     download_dir_reset: "Standard-Downloadordner verwenden",
+    download_dir_choose: "Ordner auswählen",
     download_dir_invalid: "Pfad ist ungültig oder nicht beschreibbar",
     restore: "Standard wiederherstellen",
     restored: "Standardeinstellungen wiederhergestellt",
@@ -306,6 +314,7 @@ const RU: Labels = Labels {
     url_invalid: "Введите корректный URL",
     download_dir: "Папка загрузок",
     download_dir_reset: "Использовать папку загрузок по умолчанию",
+    download_dir_choose: "Выбрать папку",
     download_dir_invalid: "Путь недопустим или недоступен для записи",
     restore: "Восстановить по умолчанию",
     restored: "Настройки по умолчанию восстановлены",
@@ -341,6 +350,7 @@ const PT: Labels = Labels {
     url_invalid: "Digite uma URL válida",
     download_dir: "Local de download",
     download_dir_reset: "Usar local de download padrão",
+    download_dir_choose: "Escolher pasta",
     download_dir_invalid: "Caminho inválido ou sem permissão de gravação",
     restore: "Restaurar padrões",
     restored: "Padrões restaurados",
@@ -376,6 +386,7 @@ const IT: Labels = Labels {
     url_invalid: "Inserisci un URL valido",
     download_dir: "Cartella di download",
     download_dir_reset: "Usa la cartella di download predefinita",
+    download_dir_choose: "Scegli cartella",
     download_dir_invalid: "Percorso non valido o non scrivibile",
     restore: "Ripristina predefiniti",
     restored: "Impostazioni predefinite ripristinate",
@@ -539,7 +550,7 @@ mod tests {
         for language in Language::ALL {
             let value = serde_json::to_value(labels(language)).unwrap();
             let object = value.as_object().unwrap();
-            assert_eq!(object.len(), 33, "{language:?}");
+            assert_eq!(object.len(), 34, "{language:?}");
             for (key, value) in object {
                 let text = value.as_str().unwrap_or_default();
                 assert!(!text.trim().is_empty(), "{language:?} {key}");

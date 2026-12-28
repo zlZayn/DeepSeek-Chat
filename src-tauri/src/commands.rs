@@ -155,6 +155,23 @@ pub async fn set_download_dir(
 }
 
 #[tauri::command]
+pub async fn pick_download_dir(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+) -> Result<Option<String>, String> {
+    let _guard = settings_window::DialogGuard::acquire(&app)
+        .ok_or_else(|| "dialog_busy".to_string())?;
+    let title = i18n::labels(app.state::<AppState>().snapshot().language).download_dir_choose;
+    let selected = rfd::AsyncFileDialog::new()
+        .set_title(title)
+        .set_parent(&window)
+        .pick_folder()
+        .await
+        .map(|handle| handle.path().to_string_lossy().into_owned());
+    Ok(selected)
+}
+
+#[tauri::command]
 pub fn fit_settings_window(app: AppHandle, height: f64) -> Result<(), String> {
     settings_window::fit(&app, height)
 }
@@ -222,6 +239,7 @@ mod tests {
         assert_eq!(value["defaultDownloadDir"], "C:\\Users\\me\\Downloads");
         assert!(value.get("download_dir").is_none());
         assert!(value["labels"]["downloadDir"].is_string());
+        assert!(value["labels"]["downloadDirChoose"].is_string());
         assert_eq!(value["htmlLang"], "zh-CN");
         assert_eq!(value["platform"], std::env::consts::OS);
     }

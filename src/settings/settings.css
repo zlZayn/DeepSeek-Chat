@@ -294,17 +294,87 @@ button:focus-visible {
 .lang-menu {
   position: fixed;
   z-index: 100;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   min-width: min(144px, calc(100vw - 16px));
   max-width: min(360px, calc(100vw - 16px));
-  padding: 4px;
-  overflow-y: auto;
+  overflow: hidden;
   border: none;
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-menu-surface-fill);
   -webkit-backdrop-filter: var(--dsw-menu-backdrop-filter);
   backdrop-filter: var(--dsw-menu-backdrop-filter);
   box-shadow: var(--dsw-elevation-prominent);
+}
+
+.lang-menu__viewport {
+  min-height: 0;
+  max-height: inherit;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.lang-menu__viewport::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* DeepSeek scroll-area: native bar hidden, capsule thumb floats over the menu. */
+.lang-menu__gutter {
+  position: absolute;
+  top: 8px;
+  right: 2px;
+  bottom: 8px;
+  z-index: 2;
+  display: none;
+  width: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.1s ease-out;
+  transition-delay: 1s;
+}
+
+.lang-menu.is-scrollable .lang-menu__gutter {
+  display: block;
+}
+
+.lang-menu:has(:focus-visible) .lang-menu__gutter,
+.lang-menu:hover .lang-menu__gutter,
+.lang-menu.is-scrolling .lang-menu__gutter,
+.lang-menu.is-dragging .lang-menu__gutter {
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+.lang-menu__thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  border-radius: 100px;
+  background: var(--dsw-alias-scrollbar-bg-l2);
+  pointer-events: none;
+  cursor: default;
+  touch-action: none;
+  transition: background-color 0.1s ease-out, width 0.1s ease-out;
+  will-change: transform;
+}
+
+.lang-menu:hover .lang-menu__thumb,
+.lang-menu.is-scrolling .lang-menu__thumb,
+.lang-menu.is-dragging .lang-menu__thumb {
+  pointer-events: auto;
+}
+
+.lang-menu__thumb:hover,
+.lang-menu.is-dragging .lang-menu__thumb {
+  width: 8px;
+  background: var(--dsw-alias-scrollbar-hover-l2);
 }
 
 .lang-option {
@@ -490,5 +560,9 @@ button:focus-visible {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+
+  .lang-menu__gutter {
+    transition-delay: 0s !important;
   }
 }

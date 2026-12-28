@@ -257,6 +257,9 @@ fn focus_composer(app: &AppHandle) {
 }
 
 pub fn hide(app: &AppHandle) {
+    if settings_window::dialog_active() {
+        return;
+    }
     let Some(win) = main_window(app) else {
         return;
     };
@@ -340,6 +343,9 @@ pub fn toggle_maximize(app: &AppHandle) {
 }
 
 pub fn minimize(app: &AppHandle) {
+    if settings_window::dialog_active() {
+        return;
+    }
     if let Some(win) = main_window(app) {
         let _ = win.minimize();
     }
