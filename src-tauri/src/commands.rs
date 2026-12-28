@@ -5,12 +5,32 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::constants::DEFAULT_URL;
 use crate::hotkey;
 use crate::i18n::{self, Labels};
-use crate::settings::{clean_url, default_url, validate_url, AppState, Language};
+use crate::language::Language;
+use crate::settings::{clean_url, default_url, validate_url, AppState};
 use crate::{downloads, settings_window, tray, window};
 
 const ERR_INVALID_URL: &str = "invalid_url";
 const ERR_INVALID_LANGUAGE: &str = "invalid_language";
 const ERR_INVALID_DOWNLOAD_DIR: &str = "download_dir_invalid";
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LanguageOption {
+    pub code: &'static str,
+    pub html_lang: &'static str,
+    pub name: &'static str,
+}
+
+fn language_options() -> Vec<LanguageOption> {
+    Language::ALL
+        .iter()
+        .map(|language| LanguageOption {
+            code: language.code(),
+            html_lang: language.html_lang(),
+            name: i18n::native_name(*language),
+        })
+        .collect()
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +42,7 @@ pub struct SettingsDto {
     pub hotkey: Option<String>,
     pub autostart: bool,
     pub language: Language,
+    pub languages: Vec<LanguageOption>,
     pub html_lang: String,
     pub platform: String,
     pub labels: Labels,
@@ -44,6 +65,7 @@ fn dto(app: &AppHandle, state: &AppState) -> SettingsDto {
         hotkey: settings.hotkey,
         autostart: settings.autostart,
         language: settings.language,
+        languages: language_options(),
         html_lang: settings.language.html_lang().to_string(),
         platform: std::env::consts::OS.to_string(),
         labels: i18n::labels(settings.language).clone(),
@@ -228,6 +250,7 @@ mod tests {
             hotkey: None,
             autostart: false,
             language: Language::Zh,
+            languages: language_options(),
             html_lang: "zh-CN".into(),
             platform: std::env::consts::OS.into(),
             labels: i18n::labels(Language::Zh).clone(),
@@ -240,7 +263,48 @@ mod tests {
         assert!(value.get("download_dir").is_none());
         assert!(value["labels"]["downloadDir"].is_string());
         assert!(value["labels"]["downloadDirChoose"].is_string());
+        assert_eq!(value["languages"][0]["code"], "zh");
+        assert_eq!(value["languages"][0]["name"], "简体中文");
+        assert_eq!(value["languages"][1]["htmlLang"], "zh-TW");
         assert_eq!(value["htmlLang"], "zh-CN");
         assert_eq!(value["platform"], std::env::consts::OS);
+    }
+
+    #[test]
+    fn language_options_expose_order_and_names() {
+        let options = language_options();
+        let codes: Vec<&str> = options.iter().map(|option| option.code).collect();
+        assert_eq!(
+            codes,
+            [
+                "zh", "zh-tw", "zh-hk", "en", "es", "ja", "ko", "fr", "de", "ru", "pt", "it"
+            ]
+        );
+        let names: Vec<&str> = options.iter().map(|option| option.name).collect();
+        assert_eq!(
+            names,
+            [
+                "简体中文",
+                "繁體中文（中國台灣）",
+                "繁體中文（中國香港）",
+                "English",
+                "Español",
+                "日本語",
+                "한국어",
+                "Français",
+                "Deutsch",
+                "Русский",
+                "Português",
+                "Italiano"
+            ]
+        );
+        let html: Vec<&str> = options.iter().map(|option| option.html_lang).collect();
+        assert_eq!(
+            html,
+            [
+                "zh-CN", "zh-TW", "zh-HK", "en", "es", "ja", "ko", "fr", "de", "ru", "pt-BR",
+                "it"
+            ]
+        );
     }
 }

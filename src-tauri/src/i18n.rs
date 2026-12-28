@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::settings::Language;
+use crate::language::Language;
 
 /// Single source of UI copy for the tray, title bar, and settings window.
 #[derive(Clone, Serialize)]
@@ -77,6 +77,80 @@ const ZH: Labels = Labels {
     minimize: "最小化",
     maximize: "最大化",
     restore_down: "向下还原",
+};
+
+const ZH_TW: Labels = Labels {
+    app_title: "設定",
+    group_general: "一般",
+    group_advanced: "進階",
+    shortcut: "全域快速鍵",
+    shortcut_unset: "未設定",
+    shortcut_recording: "請按下快速鍵…",
+    shortcut_invalid: if cfg!(target_os = "macos") { "需搭配 Command、Option、Ctrl 或 Shift" } else { "需搭配 Ctrl、Alt 或 Shift" },
+    shortcut_taken: "快速鍵已被使用",
+    shortcut_unsupported: "不支援此按鍵",
+    clear: "清除",
+    autostart: "登入時自動啟動",
+    language: "介面語言",
+    target_url: "目標網址",
+    url_reset: "重設為預設網址",
+    url_invalid: "請輸入有效的網址",
+    download_dir: "下載位置",
+    download_dir_reset: "重設為預設下載位置",
+    download_dir_choose: "選擇資料夾",
+    download_dir_invalid: "路徑無效或無法寫入",
+    restore: "還原預設值",
+    restored: "已還原預設設定",
+    save_failed: "儲存失敗",
+    close: "關閉",
+    hide_window: "隱藏視窗",
+    open_window: "開啟視窗",
+    settings: "設定",
+    settings_menu: "設定…",
+    quit: "結束",
+    pin_on: "取消置頂",
+    pin_off: "置頂",
+    always_on_top: "最上層顯示",
+    minimize: "最小化",
+    maximize: "最大化",
+    restore_down: "向下還原",
+};
+
+const ZH_HK: Labels = Labels {
+    app_title: "設定",
+    group_general: "一般",
+    group_advanced: "進階",
+    shortcut: "全域快捷鍵",
+    shortcut_unset: "未設定",
+    shortcut_recording: "請按下快捷鍵…",
+    shortcut_invalid: if cfg!(target_os = "macos") { "需搭配 Command、Option、Ctrl 或 Shift" } else { "需搭配 Ctrl、Alt 或 Shift" },
+    shortcut_taken: "快捷鍵已被使用",
+    shortcut_unsupported: "不支援此按鍵",
+    clear: "清除",
+    autostart: "登入時自動啟動",
+    language: "介面語言",
+    target_url: "目標網址",
+    url_reset: "重設為預設網址",
+    url_invalid: "請輸入有效的網址",
+    download_dir: "下載位置",
+    download_dir_reset: "重設為預設下載位置",
+    download_dir_choose: "選擇資料夾",
+    download_dir_invalid: "路徑無效或無法寫入",
+    restore: "還原預設值",
+    restored: "已還原預設設定",
+    save_failed: "儲存失敗",
+    close: "關閉",
+    hide_window: "隱藏視窗",
+    open_window: "開啟視窗",
+    settings: "設定",
+    settings_menu: "設定…",
+    quit: "結束",
+    pin_on: "取消置頂",
+    pin_off: "置頂",
+    always_on_top: "最上層顯示",
+    minimize: "最小化",
+    maximize: "最大化",
+    restore_down: "向下還原",
 };
 
 const EN: Labels = Labels {
@@ -405,96 +479,148 @@ const IT: Labels = Labels {
     restore_down: "Ripristina",
 };
 
+#[derive(Clone, Copy)]
+struct LanguagePack {
+    native_name: &'static str,
+    labels: &'static Labels,
+    file_fallback: &'static str,
+    download_done_with_folder: &'static str,
+    download_done_without_folder: &'static str,
+    download_failed: &'static str,
+}
+
+fn pack(language: Language) -> LanguagePack {
+    match language {
+        Language::Zh => LanguagePack {
+            native_name: "简体中文",
+            labels: &ZH,
+            file_fallback: "文件",
+            download_done_with_folder: "已下载 {name} 到 {folder}",
+            download_done_without_folder: "已下载 {name}",
+            download_failed: "下载失败：{name}",
+        },
+        Language::ZhTw => LanguagePack {
+            native_name: "繁體中文（中國台灣）",
+            labels: &ZH_TW,
+            file_fallback: "檔案",
+            download_done_with_folder: "已下載 {name} 至 {folder}",
+            download_done_without_folder: "已下載 {name}",
+            download_failed: "下載失敗：{name}",
+        },
+        Language::ZhHk => LanguagePack {
+            native_name: "繁體中文（中國香港）",
+            labels: &ZH_HK,
+            file_fallback: "檔案",
+            download_done_with_folder: "已下載 {name} 至 {folder}",
+            download_done_without_folder: "已下載 {name}",
+            download_failed: "下載失敗：{name}",
+        },
+        Language::En => LanguagePack {
+            native_name: "English",
+            labels: &EN,
+            file_fallback: "file",
+            download_done_with_folder: "Downloaded {name} to {folder}",
+            download_done_without_folder: "Downloaded {name}",
+            download_failed: "Download failed: {name}",
+        },
+        Language::Es => LanguagePack {
+            native_name: "Español",
+            labels: &ES,
+            file_fallback: "archivo",
+            download_done_with_folder: "Descarga completada: {name} en {folder}",
+            download_done_without_folder: "Descarga completada: {name}",
+            download_failed: "Error al descargar: {name}",
+        },
+        Language::Ja => LanguagePack {
+            native_name: "日本語",
+            labels: &JA,
+            file_fallback: "ファイル",
+            download_done_with_folder: "{name}を{folder}にダウンロードしました",
+            download_done_without_folder: "{name}をダウンロードしました",
+            download_failed: "{name}のダウンロードに失敗しました",
+        },
+        Language::Ko => LanguagePack {
+            native_name: "한국어",
+            labels: &KO,
+            file_fallback: "파일",
+            download_done_with_folder: "{folder}에 {name} 다운로드 완료",
+            download_done_without_folder: "{name} 다운로드 완료",
+            download_failed: "다운로드 실패: {name}",
+        },
+        Language::Fr => LanguagePack {
+            native_name: "Français",
+            labels: &FR,
+            file_fallback: "fichier",
+            download_done_with_folder: "Téléchargement terminé\u{a0}: {name} dans {folder}",
+            download_done_without_folder: "Téléchargement terminé\u{a0}: {name}",
+            download_failed: "Échec du téléchargement\u{a0}: {name}",
+        },
+        Language::De => LanguagePack {
+            native_name: "Deutsch",
+            labels: &DE,
+            file_fallback: "Datei",
+            download_done_with_folder: "„{name}“ wurde nach {folder} heruntergeladen",
+            download_done_without_folder: "„{name}“ wurde heruntergeladen",
+            download_failed: "Download von „{name}“ fehlgeschlagen",
+        },
+        Language::Ru => LanguagePack {
+            native_name: "Русский",
+            labels: &RU,
+            file_fallback: "файл",
+            download_done_with_folder: "Загружено: {name} в {folder}",
+            download_done_without_folder: "Загружено: {name}",
+            download_failed: "Не удалось загрузить: {name}",
+        },
+        Language::Pt => LanguagePack {
+            native_name: "Português",
+            labels: &PT,
+            file_fallback: "arquivo",
+            download_done_with_folder: "Download concluído: {name} em {folder}",
+            download_done_without_folder: "Download concluído: {name}",
+            download_failed: "Falha no download: {name}",
+        },
+        Language::It => LanguagePack {
+            native_name: "Italiano",
+            labels: &IT,
+            file_fallback: "file",
+            download_done_with_folder: "Download completato: {name} in {folder}",
+            download_done_without_folder: "Download completato: {name}",
+            download_failed: "Download non riuscito: {name}",
+        },
+    }
+}
+
 pub fn labels(language: Language) -> &'static Labels {
-    match language {
-        Language::Zh => &ZH,
-        Language::En => &EN,
-        Language::Ja => &JA,
-        Language::Ko => &KO,
-        Language::Es => &ES,
-        Language::Fr => &FR,
-        Language::De => &DE,
-        Language::Ru => &RU,
-        Language::Pt => &PT,
-        Language::It => &IT,
-    }
+    pack(language).labels
 }
 
-fn file_fallback(language: Language) -> &'static str {
-    match language {
-        Language::Zh => "文件",
-        Language::En => "file",
-        Language::Ja => "ファイル",
-        Language::Ko => "파일",
-        Language::Es => "archivo",
-        Language::Fr => "fichier",
-        Language::De => "Datei",
-        Language::Ru => "файл",
-        Language::Pt => "arquivo",
-        Language::It => "file",
-    }
-}
-
-fn download_done_template(language: Language, with_folder: bool) -> &'static str {
-    match (language, with_folder) {
-        (Language::Zh, true) => "已下载 {name} 到 {folder}",
-        (Language::Zh, false) => "已下载 {name}",
-        (Language::En, true) => "Downloaded {name} to {folder}",
-        (Language::En, false) => "Downloaded {name}",
-        (Language::Ja, true) => "{name}を{folder}にダウンロードしました",
-        (Language::Ja, false) => "{name}をダウンロードしました",
-        (Language::Ko, true) => "{folder}에 {name} 다운로드 완료",
-        (Language::Ko, false) => "{name} 다운로드 완료",
-        (Language::Es, true) => "Descarga completada: {name} en {folder}",
-        (Language::Es, false) => "Descarga completada: {name}",
-        (Language::Fr, true) => "Téléchargement terminé : {name} dans {folder}",
-        (Language::Fr, false) => "Téléchargement terminé : {name}",
-        (Language::De, true) => "„{name}“ wurde nach {folder} heruntergeladen",
-        (Language::De, false) => "„{name}“ wurde heruntergeladen",
-        (Language::Ru, true) => "Загружено: {name} в {folder}",
-        (Language::Ru, false) => "Загружено: {name}",
-        (Language::Pt, true) => "Download concluído: {name} em {folder}",
-        (Language::Pt, false) => "Download concluído: {name}",
-        (Language::It, true) => "Download completato: {name} in {folder}",
-        (Language::It, false) => "Download completato: {name}",
-    }
-}
-
-fn download_failed_template(language: Language) -> &'static str {
-    match language {
-        Language::Zh => "下载失败：{name}",
-        Language::En => "Download failed: {name}",
-        Language::Ja => "{name}のダウンロードに失敗しました",
-        Language::Ko => "다운로드 실패: {name}",
-        Language::Es => "Error al descargar: {name}",
-        Language::Fr => "Échec du téléchargement : {name}",
-        Language::De => "Download von „{name}“ fehlgeschlagen",
-        Language::Ru => "Не удалось загрузить: {name}",
-        Language::Pt => "Falha no download: {name}",
-        Language::It => "Download non riuscito: {name}",
-    }
+pub fn native_name(language: Language) -> &'static str {
+    pack(language).native_name
 }
 
 pub fn download_done(language: Language, name: &str, folder: &str) -> String {
+    let pack = pack(language);
     let name = if name.is_empty() {
-        file_fallback(language)
+        pack.file_fallback
     } else {
         name
     };
-    fill_template(
-        download_done_template(language, !folder.is_empty()),
-        name,
-        folder,
-    )
+    let template = if folder.is_empty() {
+        pack.download_done_without_folder
+    } else {
+        pack.download_done_with_folder
+    };
+    fill_template(template, name, folder)
 }
 
 pub fn download_failed(language: Language, name: &str) -> String {
+    let pack = pack(language);
     let name = if name.is_empty() {
-        file_fallback(language)
+        pack.file_fallback
     } else {
         name
     };
-    fill_template(download_failed_template(language), name, "")
+    fill_template(pack.download_failed, name, "")
 }
 
 fn fill_template(template: &str, name: &str, folder: &str) -> String {
@@ -566,5 +692,25 @@ mod tests {
             assert!(!failed.is_empty(), "{language:?}");
             assert!(!failed.contains("{name}") && !failed.contains("{folder}"), "{language:?}");
         }
+    }
+
+    #[test]
+    fn native_names_and_regional_copy_are_distinct() {
+        let mut names = std::collections::HashSet::new();
+        for language in Language::ALL {
+            let name = native_name(language);
+            assert!(!name.trim().is_empty(), "{language:?}");
+            assert!(names.insert(name), "duplicate native name {name}");
+        }
+        assert_eq!(native_name(Language::Zh), "简体中文");
+        assert_eq!(native_name(Language::ZhTw), "繁體中文（中國台灣）");
+        assert_eq!(native_name(Language::ZhHk), "繁體中文（中國香港）");
+        assert_eq!(labels(Language::ZhTw).shortcut, "全域快速鍵");
+        assert_eq!(labels(Language::ZhHk).shortcut, "全域快捷鍵");
+        assert_eq!(
+            download_done(Language::ZhTw, "a.pdf", "C:\\dir"),
+            "已下載 a.pdf 至 C:\\dir"
+        );
+        assert_eq!(download_failed(Language::ZhHk, ""), "下載失敗：檔案");
     }
 }

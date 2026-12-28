@@ -9,6 +9,7 @@
     hotkey: null,
     autostart: false,
     language: 'zh',
+    languages: [],
     htmlLang: 'zh-CN',
     platform: '',
     labels: {},
@@ -40,6 +41,7 @@
     closeBtn: $('closeBtn'),
     languageButton: $('languageButton'),
     languageValue: $('languageValue'),
+    languageOptionTemplate: $('languageOptionTemplate'),
     languageMenu: $('languageMenu'),
     languageScroll: $('languageScroll'),
     languageGutter: $('languageGutter'),
@@ -62,7 +64,6 @@
   const languageOptions = () => Array.from(el.languageMenu.querySelectorAll('.lang-option'));
   const languageOption = (code) =>
     languageOptions().find((option) => option.dataset.lang === code) || null;
-  const LANGUAGES = languageOptions().map((option) => option.dataset.lang);
   document.body.appendChild(el.languageMenu);
 
   function dict() {
@@ -75,15 +76,29 @@
     return typeof value === 'string' ? value : '';
   }
 
+  function normalizeLanguages(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((item) => item && typeof item.code === 'string' && item.code)
+      .map((item) => ({
+        code: item.code,
+        htmlLang: typeof item.htmlLang === 'string' && item.htmlLang ? item.htmlLang : item.code,
+        name: typeof item.name === 'string' && item.name ? item.name : item.code,
+      }));
+  }
+
   function normalize(dto) {
     const defaultUrl = dto.defaultUrl || '';
     const defaultDownloadDir = dto.defaultDownloadDir || '';
-    const languageValid = LANGUAGES.includes(dto.language);
-    const language = languageValid ? dto.language : 'zh';
-    const option = languageOption(language);
-    const htmlLang = languageValid && typeof dto.htmlLang === 'string' && dto.htmlLang
-      ? dto.htmlLang
-      : (option && option.getAttribute('lang')) || 'en';
+    const languages = normalizeLanguages(dto.languages);
+    const languageValid = languages.some((item) => item.code === dto.language);
+    const requested = typeof dto.language === 'string' && dto.language ? dto.language : 'zh';
+    const language = languageValid ? dto.language : (languages[0] && languages[0].code) || requested;
+    const active = languages.find((item) => item.code === language);
+    const htmlLangHint = typeof dto.htmlLang === 'string' && dto.htmlLang ? dto.htmlLang : '';
+    const htmlLang = (languageValid || languages.length === 0) && htmlLangHint
+      ? htmlLangHint
+      : (active && active.htmlLang) || htmlLangHint || 'en';
     return {
       url: dto.url || defaultUrl,
       defaultUrl,
@@ -91,6 +106,7 @@
       autostart: Boolean(dto.autostart),
       language,
       htmlLang,
+      languages,
       platform: typeof dto.platform === 'string' ? dto.platform : '',
       labels: dto.labels || {},
       dark: Boolean(dto.dark),
@@ -211,7 +227,24 @@
     setHotkeyError('');
   }
 
+  function renderLanguageOptions() {
+    const template = el.languageOptionTemplate;
+    const sample = template && template.content && template.content.firstElementChild;
+    if (!sample) return;
+    el.languageScroll.textContent = '';
+    for (const item of state.languages) {
+      const option = sample.cloneNode(true);
+      option.dataset.lang = item.code;
+      option.setAttribute('lang', item.htmlLang);
+      option.setAttribute('aria-checked', String(item.code === state.language));
+      const name = option.querySelector('.lang-name');
+      if (name) name.textContent = item.name;
+      el.languageScroll.appendChild(option);
+    }
+  }
+
   function applyLanguage() {
+    renderLanguageOptions();
     document.documentElement.lang = state.htmlLang || 'zh-CN';
     const title = labelText('appTitle');
     if (title) document.title = title;
@@ -232,7 +265,15 @@
 
     const active = languageOption(state.language);
     const name = active && active.querySelector('.lang-name');
-    el.languageValue.textContent = (name && name.textContent) || state.language;
+    const optionName = name && name.textContent;
+    if (optionName) {
+      el.languageValue.textContent = optionName;
+    } else if (state.languages.length || state.language !== 'zh') {
+      el.languageValue.textContent = state.language;
+    }
+    const unavailable = state.languages.length === 0;
+    el.languageButton.disabled = unavailable;
+    el.languageButton.setAttribute('aria-disabled', String(unavailable || languageSaving));
     for (const option of languageOptions()) {
       option.setAttribute('aria-checked', String(option.dataset.lang === state.language));
     }
@@ -617,7 +658,7 @@
   }
 
   function openLanguageMenu() {
-    if (languageMenuOpen || languageSaving) return;
+    if (languageMenuOpen || languageSaving || languageOptions().length === 0) return;
     if (recording) stopRecording();
     languageMenuOpen = true;
     el.languageButton.setAttribute('aria-expanded', 'true');
@@ -695,6 +736,7 @@
     });
     el.languageMenu.addEventListener('keydown', (event) => {
       const options = languageOptions();
+      if (!options.length) return;
       const index = options.indexOf(document.activeElement);
       if (event.key === 'ArrowDown') {
         event.preventDefault();

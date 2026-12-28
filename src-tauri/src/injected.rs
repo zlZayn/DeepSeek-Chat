@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use crate::constants::{action, APP_NAME, ACTION_PREFIX};
 use crate::i18n;
-use crate::settings::Language;
+use crate::language::Language;
 use crate::window::ThemeTokens;
 
 /// Scripts injected into the site webview: sentinel protocol, focus, downloads, zoom and theme.

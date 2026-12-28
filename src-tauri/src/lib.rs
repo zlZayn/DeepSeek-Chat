@@ -5,6 +5,7 @@ mod geometry;
 mod hotkey;
 mod i18n;
 mod injected;
+mod language;
 #[cfg(target_os = "macos")]
 mod macos_menu;
 mod navigation;
