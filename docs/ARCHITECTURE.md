@@ -23,8 +23,8 @@
 - 顶栏与站点动作都触发 `/__dsc_action__/<name>` 哨兵导航，由各自的 `on_navigation` 拦截执行；动作名见 `constants::action`。哨兵导航不进入网络；顶栏挂载后经 `shell-ready` 触发一次状态同步；唯一例外是 macOS 顶栏拖拽的应用命令。
 - 设置页是本地页面，通过 IPC 命令读写配置、调整尺寸与收起自身；主窗口动作只经哨兵分发。`pick_download_dir` 打开系统文件夹对话框。
 - `window.__dscShell.update` 向顶栏同步置顶、最大化、文案、语言、深浅色与配色 token。
-- 界面语言支持 10 种：`zh` / `en` / `ja` / `ko` / `es` / `fr` / `de` / `ru` / `pt` / `it`；默认取系统 locale 的主语言，不支持时回退 `en`。
-- `SettingsDto` 下发 `htmlLang`（`zh-CN`、`pt-BR`，其余为语言代码）与 `platform`；设置页用 `htmlLang` 设置 `documentElement.lang`，按 `platform` 切换快捷键录制与显示（macOS：`Command`/`Option` 与 `⌘⌃⌥⇧`）。
+- 界面语言支持 12 种，顺序与代码以 `language.rs` 的 `Language::ALL` 为准，显示名与文案以 `i18n.rs` 语言包为准；默认取系统 locale 的主语言，繁体按地区与文字区分台湾/香港（`zh-Hant` 无地区时回退台湾），不支持时回退 `en`。
+- `SettingsDto` 下发 `htmlLang`（`zh-CN`、`zh-TW`、`zh-HK`、`pt-BR`，其余为语言代码）、`languages`（按顺序的 `code` / `htmlLang` / 原生名称）与 `platform`；设置页用 `htmlLang` 设置 `documentElement.lang`，用 `languages` 渲染下拉选项，按 `platform` 切换快捷键录制与显示（macOS：`Command`/`Option` 与 `⌘⌃⌥⇧`）。
 - 站点脚本读取 `--dsw-alias-*` 变量，经哨兵 `theme` 上报深浅色与配色；Rust 缓存后推给顶栏，顶栏无 token 时用官方回退色。
 - 页面缩放由站点 `zoom.js` 捕获 `Cmd/Ctrl` + `+`/`-`/`0`、`Ctrl`+滚轮与触控板捏合手势，经哨兵 `zoom-in` / `zoom-out` / `zoom-reset` 交给 Rust；级别 0.5–3.0、步进 0.1，页面加载完成后重新应用，任意目标 URL 均可用。
 - macOS 原生菜单提供标准编辑快捷键（`Cmd+C/V/X/A`）、`Cmd+Q`、`Cmd+W` 隐藏到托盘、`Cmd+,` 打开设置；录制快捷键时临时移除菜单，结束后重建，切换语言也会重建。Dock 点击（`RunEvent::Reopen`）唤起主窗。

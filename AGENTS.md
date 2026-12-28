@@ -2,7 +2,7 @@
 
 ## 全局规则
 - 架构与不变约束见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；支持 Windows 11（WebView2）与 macOS 13.2+（WKWebView）；Linux 仅保留构建脚本分支，尚未适配。
-- 界面文案只在 `src-tauri/src/i18n.rs` 维护（10 种语言、按平台区分的提示），托盘、顶栏、设置页由后端下发；`htmlLang` 来自后端；设置页 HTML 仅作启动首帧中文回退；快捷键提示按平台区分 `Command`/`Option` 或 `Ctrl`/`Alt`。
+- 界面文案只在 `src-tauri/src/i18n.rs` 维护（12 种语言、按平台区分的提示）；语言元数据、顺序与 locale 解析归 `src-tauri/src/language.rs`，设置页选项由后端 `languages` DTO 下发；`htmlLang` 来自后端；设置页 HTML 仅保留语言模板与启动首帧中文回退；快捷键提示按平台区分 `Command`/`Option` 或 `Ctrl`/`Alt`。
 - 版本号只维护在 `src-tauri/Cargo.toml`，遵循 SemVer。
 - 深浅色以目标网站为唯一来源；顶栏与设置 popover 自动跟随，不新增主题设置项。
 - 站点不授予任何 Tauri 权限；`settings` capability 权限为空。主窗口动作只经哨兵导航，唯一例外是 macOS 顶栏拖拽的本地应用命令 `start_window_drag`。
@@ -24,7 +24,7 @@
 - 文档改动后跑 skill 的 `check-markdown-links.py` 与 `check-line-endings.py`。
 
 ## 验证快照
-- Rust 单元测试 28 项通过；脚本语法检查通过。
+- Rust 单元测试 32 项通过；脚本语法检查通过。
 
 ## 待办
 - [ ] 实机回归（Windows）：双 webview、设置 popover 居中/工作区收缩、下载（右下角提示/回退/同名去重/文件夹选择）、托盘置顶与最小化状态、语言菜单与滚动条。

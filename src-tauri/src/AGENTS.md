@@ -2,7 +2,7 @@
 
 继承根规则，见 [../../AGENTS.md](../../AGENTS.md)。
 
-- 界面文案只在 `i18n.rs` 维护；新增文案键或语言需同步全部语言常量、`settings.rs` 的 `Language` 与设置页语言选项；`htmlLang` 由后端下发；设置页 HTML 仅保留启动首帧中文回退。
+- 界面文案只在 `i18n.rs` 维护；新增文案键或语言需同步 `language.rs` 的语言元数据与 locale 映射、`i18n.rs` 的 `LanguagePack` / 标签常量，以及 `commands.rs` 的 `languages` DTO；设置页选项由后端下发，不在 HTML 硬编码语言列表；`htmlLang` 由后端下发；设置页 HTML 仅保留启动首帧中文回退。
 - 顶栏动作只经 `constants::action` 与哨兵导航暴露；唯一例外是 macOS 顶栏拖拽的应用命令 `start_window_drag`。`settings` capability 权限为空，站点（远程页面）不开放 IPC。
 - 页面缩放只经 `zoom-in` / `zoom-out` / `zoom-reset` 哨兵交给 `window.rs`；不启用 `zoom_hotkeys_enabled`，不向站点授予缩放权限（机制见 [README.md](README.md) 与 [../../docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)）。
 - 主窗口状态变更必须调用 `window::sync_shell_state`；涉及置顶、显隐或最小化的变更还要调用 `tray::refresh`；切换语言时同步重建 macOS 菜单。
