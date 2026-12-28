@@ -12,11 +12,16 @@ use crate::constants::{
 };
 use crate::window;
 
-// Popover lifecycle: WANTED is the visible intent, OPENING guards one-time
-// creation, PRESENTED tracks the first reveal, and REVEAL_GENERATION cancels
-// pending blur timers. BLUR_HIDDEN briefly suppresses a gear click that raced
-// with blur-hide; CONTENT_HEIGHT is the last CSS height reported by the page.
+// Popover lifecycle: WANTED is the visible intent, OPENING guards creation,
+// RETRY remembers an open request that arrived while creation was running,
+// PRESENTED marks the popover as shown (is_open), and REVEAL_GENERATION
+// cancels pending blur timers and reveal fallbacks. Closing destroys the
+// window and its webview so nothing stays resident; the next open builds a
+// fresh one. DIALOG_ACTIVE/PENDING_HIDE defer hiding while a native dialog is
+// open; BLUR_HIDDEN briefly suppresses a gear click that raced with blur-hide;
+// CONTENT_HEIGHT is the last CSS height reported by the page.
 static OPENING: AtomicBool = AtomicBool::new(false);
+static RETRY: AtomicBool = AtomicBool::new(false);
 static PRESENTED: AtomicBool = AtomicBool::new(false);
 static WANTED: AtomicBool = AtomicBool::new(false);
 static REVEAL_GENERATION: AtomicU64 = AtomicU64::new(0);
@@ -28,6 +33,7 @@ static PENDING_HIDE: AtomicBool = AtomicBool::new(false);
 const REVEAL_FALLBACK_MS: u64 = 1500;
 const BLUR_HIDE_DELAY_MS: u64 = 160;
 const GEAR_REOPEN_GUARD_MS: u64 = 150;
+const REOPEN_WAIT_MS: u64 = 1000;
 const POPOVER_MARGIN: f64 = 10.0;
 const MIN_HEIGHT: f64 = 360.0;
 const MAX_HEIGHT: f64 = 1200.0;
@@ -49,7 +55,7 @@ struct PopoverGeometry {
 }
 
 pub fn is_open() -> bool {
-    WANTED.load(Ordering::SeqCst)
+    WANTED.load(Ordering::SeqCst) && PRESENTED.load(Ordering::SeqCst)
 }
 
 pub fn open(app: &AppHandle) {
@@ -63,34 +69,96 @@ pub fn toggle_from_gear(app: &AppHandle) {
 fn open_impl(app: &AppHandle, from_gear: bool) {
     window::ensure_visible(app);
 
-    if let Some(win) = app.get_window(SETTINGS_WINDOW) {
-        if WANTED.load(Ordering::SeqCst) {
-            hide(app);
+    match open_action(
+        app.get_window(SETTINGS_WINDOW).is_some(),
+        WANTED.load(Ordering::SeqCst),
+        from_gear,
+        blurred_recently(),
+    ) {
+        OpenAction::Ignore => clear_blur_mark(),
+        OpenAction::Hide => hide(app),
+        OpenAction::Reopen => reopen_after_destroy(app),
+        OpenAction::Create => {
+            set_intent();
+            request_create(app);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OpenAction {
+    /// A gear click that raced with blur-hide must not reopen the popover.
+    Ignore,
+    /// The popover is open; the toggle closes it.
+    Hide,
+    /// The old window is still being destroyed; build a new one once it is gone.
+    Reopen,
+    /// No popover window exists; build one.
+    Create,
+}
+
+fn open_action(window_exists: bool, wanted: bool, from_gear: bool, blurred: bool) -> OpenAction {
+    if from_gear && blurred {
+        OpenAction::Ignore
+    } else if window_exists {
+        if wanted {
+            OpenAction::Hide
+        } else {
+            OpenAction::Reopen
+        }
+    } else {
+        OpenAction::Create
+    }
+}
+
+fn reopen_after_destroy(app: &AppHandle) {
+    // The previous popover is still being destroyed asynchronously; record the
+    // reopen intent and build a fresh window once the old one is gone.
+    set_intent();
+    destroy(app);
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_millis(REOPEN_WAIT_MS);
+        while handle.get_window(SETTINGS_WINDOW).is_some() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if handle.get_window(SETTINGS_WINDOW).is_some() {
+            eprintln!("settings window was not destroyed in time; reopen skipped");
+            dismiss();
             return;
         }
-        if from_gear && blurred_recently() {
-            clear_blur_mark();
-            return;
+        if main_visible(&handle) {
+            request_create(&handle);
+        } else {
+            dismiss();
         }
-        WANTED.store(true, Ordering::SeqCst);
-        REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
-        reveal(app, &win);
-        return;
-    }
-    if OPENING.swap(true, Ordering::SeqCst) {
-        return;
-    }
+    });
+}
+
+fn set_intent() {
     WANTED.store(true, Ordering::SeqCst);
     REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
+}
 
-    let handle = app.clone();
+fn request_create(app: &AppHandle) {
+    if OPENING.swap(true, Ordering::SeqCst) {
+        // Remember the request so the finishing creation can honor it.
+        RETRY.store(true, Ordering::SeqCst);
+        return;
+    }
+    if !WANTED.load(Ordering::SeqCst) {
+        finish_opening(app);
+        return;
+    }
     #[cfg(target_os = "windows")]
     {
+        let handle = app.clone();
         // Creating a webview from the main thread inside callbacks can deadlock on Windows.
         std::thread::spawn(move || create_if_wanted(&handle));
     }
     #[cfg(not(target_os = "windows"))]
     {
+        let handle = app.clone();
         // macOS can only create windows on the main thread.
         let _ = app.run_on_main_thread(move || create_if_wanted(&handle));
     }
@@ -99,11 +167,40 @@ fn open_impl(app: &AppHandle, from_gear: bool) {
 fn create_if_wanted(handle: &AppHandle) {
     if WANTED.load(Ordering::SeqCst) && handle.get_window(SETTINGS_WINDOW).is_none() {
         match create(handle) {
-            Ok(()) => spawn_reveal_fallback(handle.clone()),
-            Err(err) => eprintln!("failed to open settings window: {err}"),
+            Ok(()) => {
+                if handle.get_window(SETTINGS_WINDOW).is_none() {
+                    // The main window was unavailable, so nothing was built.
+                    eprintln!("failed to open settings window: main window unavailable");
+                    if !RETRY.load(Ordering::SeqCst) {
+                        dismiss();
+                    }
+                } else if WANTED.load(Ordering::SeqCst) {
+                    spawn_reveal_fallback(handle.clone(), REVEAL_GENERATION.load(Ordering::SeqCst));
+                } else {
+                    // Closed while the window was still being built.
+                    destroy(handle);
+                }
+            }
+            Err(err) => {
+                eprintln!("failed to open settings window: {err}");
+                destroy(handle);
+                if !RETRY.load(Ordering::SeqCst) {
+                    dismiss();
+                }
+            }
         }
     }
+    finish_opening(handle);
+}
+
+fn finish_opening(app: &AppHandle) {
     OPENING.store(false, Ordering::SeqCst);
+    if RETRY.swap(false, Ordering::SeqCst)
+        && WANTED.load(Ordering::SeqCst)
+        && app.get_window(SETTINGS_WINDOW).is_none()
+    {
+        request_create(app);
+    }
 }
 
 fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -170,15 +267,37 @@ pub fn hide(app: &AppHandle) {
 }
 
 fn hide_now(app: &AppHandle) {
-    clear_recording_on_main(app);
-    WANTED.store(false, Ordering::SeqCst);
-    REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
     clear_blur_mark();
-    if let Some(win) = app.get_window(SETTINGS_WINDOW) {
-        let _ = win.hide();
-    }
+    close_popover(app);
     #[cfg(target_os = "macos")]
     crate::macos_menu::ensure_installed(app);
+}
+
+/// Drops the visible intent, restores a paused shortcut and destroys the
+/// popover window together with its webview.
+fn close_popover(app: &AppHandle) {
+    clear_recording_on_main(app);
+    clear_intent();
+    destroy(app);
+}
+
+fn clear_intent() {
+    WANTED.store(false, Ordering::SeqCst);
+    REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
+}
+
+/// Clears the open intent when the popover cannot be shown.
+fn dismiss() {
+    clear_intent();
+}
+
+fn destroy(app: &AppHandle) {
+    PRESENTED.store(false, Ordering::SeqCst);
+    if let Some(win) = app.get_window(SETTINGS_WINDOW) {
+        if let Err(err) = win.destroy() {
+            eprintln!("failed to destroy settings window: {err}");
+        }
+    }
 }
 
 /// Keeps the popover visible while a native file dialog owns focus and
@@ -238,15 +357,6 @@ pub fn fit(app: &AppHandle, height: f64) -> Result<(), String> {
         present(app, &win);
     }
     Ok(())
-}
-
-fn reveal(app: &AppHandle, win: &Window) {
-    let height = stored_height();
-    let _ = apply_layout(app, win, height);
-    present(app, win);
-    if let Some(webview) = app.get_webview(SETTINGS_WINDOW) {
-        let _ = webview.eval("window.__dscRefresh && window.__dscRefresh();");
-    }
 }
 
 fn present(app: &AppHandle, win: &Window) {
@@ -430,13 +540,10 @@ fn schedule_blur_hide(app: AppHandle) {
         }
         if let Some(win) = app.get_window(SETTINGS_WINDOW) {
             if win.is_visible().unwrap_or(false) && !win.is_focused().unwrap_or(false) {
-                WANTED.store(false, Ordering::SeqCst);
-                clear_recording_on_main(&app);
                 if let Ok(mut at) = BLUR_HIDDEN.lock() {
                     *at = Some(Instant::now());
                 }
-                REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
-                let _ = win.hide();
+                close_popover(&app);
             }
         }
     });
@@ -456,10 +563,13 @@ fn clear_blur_mark() {
     }
 }
 
-fn spawn_reveal_fallback(handle: AppHandle) {
+fn spawn_reveal_fallback(handle: AppHandle, generation: u64) {
     // Show the popover even if the page fails to report its fitted size.
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(REVEAL_FALLBACK_MS));
+        if REVEAL_GENERATION.load(Ordering::SeqCst) != generation {
+            return;
+        }
         let Some(win) = handle.get_window(SETTINGS_WINDOW) else {
             return;
         };
@@ -552,5 +662,29 @@ mod tests {
         assert_eq!(short.height, 360);
         let tall = compute_popover(5000.0, 1.0, work, (100, 100, 1100, 878), (0, 0));
         assert_eq!(tall.height, 1020);
+    }
+
+    #[test]
+    fn toggles_an_open_popover_closed() {
+        assert_eq!(open_action(true, true, true, false), OpenAction::Hide);
+        assert_eq!(open_action(true, true, false, false), OpenAction::Hide);
+    }
+
+    #[test]
+    fn blur_guard_blocks_a_raced_gear_click_before_lookup() {
+        assert_eq!(open_action(true, false, true, true), OpenAction::Ignore);
+        assert_eq!(open_action(false, false, true, true), OpenAction::Ignore);
+        assert_eq!(open_action(false, false, true, false), OpenAction::Create);
+    }
+
+    #[test]
+    fn stale_hidden_window_waits_for_destroy_before_reopen() {
+        assert_eq!(open_action(true, false, false, false), OpenAction::Reopen);
+        assert_eq!(open_action(true, false, true, false), OpenAction::Reopen);
+    }
+
+    #[test]
+    fn missing_window_creates_popover() {
+        assert_eq!(open_action(false, false, false, false), OpenAction::Create);
     }
 }

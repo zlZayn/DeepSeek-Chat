@@ -781,7 +781,13 @@
       closeLanguageMenu(false);
       contentScrollbar.queue();
     });
-    window.addEventListener('blur', () => closeLanguageMenu(false));
+    window.addEventListener('blur', () => {
+      closeLanguageMenu(false);
+      // The popover is destroyed once it loses focus; commit a field that is
+      // still being edited so typed values are not lost with the page.
+      if (document.activeElement === el.urlInput) commitUrl();
+      else if (document.activeElement === el.downloadInput) commitDownload();
+    });
 
     el.hotkeyBtn.addEventListener('click', () => {
       if (!recording) startRecording();
@@ -889,17 +895,6 @@
   window.__dscSetTheme = (dark) => {
     state.dark = Boolean(dark);
     applyTheme();
-  };
-
-  window.__dscRefresh = () => {
-    stopRecording();
-    invoke('get_settings')
-      .then((dto) => {
-        applyDto(dto);
-        clearErrors();
-        renderAll();
-      })
-      .catch(() => {});
   };
 
   init();

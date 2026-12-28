@@ -34,6 +34,7 @@
 ## 活跃坑
 - Cargo 默认离线（`.cargo/config.toml`）；拉取依赖用 `cargo fetch --config 'net.offline=false' --manifest-path src-tauri/Cargo.toml`。target 缓存是增量编译的关键，勿删；`exe` 与 `bundle` 使用不同 release profile，日常用 `check` / `test` / `dev`，发版才跑 `bundle`。
 - 设置 popover 的位置与高度由页面测量和主窗几何共同决定，改布局后按前端与后端手册的验证项实机检查自适应、居中与工作区收缩。
+- 设置 popover 隐藏即销毁窗口与 WebView，下次打开重建（`settings_window.rs`）；改其生命周期需保留失焦齿轮保护、异步销毁重开等待与 `DialogGuard` 延后隐藏语义，并按手册实机检查收起/重开、录制中关闭与设置保留。
 
 ## 文档地图
 - 架构说明 → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)

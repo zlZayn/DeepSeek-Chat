@@ -5,7 +5,7 @@
 
 ## 目录索引
 - `titlebar/`：本地顶栏页面（`index.html`、`titlebar.css`、`titlebar.js`、`icons.js`）。启动数据 `__dscBoot` 含 `lang`/`platform`；状态与语言经 `__dscShell.update` 同步；动作走哨兵，macOS 拖拽调用应用命令 `start_window_drag`。配色由站点 token 映射为 `--dsc-*` 变量，缺失时回退 `titlebar.css` 内置深浅色（`--dsc-brand` 对应 deepseek-500/400）。
-- `settings/`：设置 popover 页面、设计令牌（`tokens.css`）、样式与交互脚本。设置项含快捷键、开机自启、界面语言、目标网址、下载位置与恢复默认；下载位置支持文本输入、系统文件夹选择按钮与重置。语言触发器沿用本机 DSH 的 LanguageRow 规格，菜单为自绘下拉（选项由 `get_settings` 的 `languages` 动态渲染：12 种原生名称、顺序与 `lang`，键盘导航）；正文与菜单滚动条使用隐藏原生条的 overlay（正文 l1、菜单 l2）。`get_settings` 的 DTO 下发文案、`htmlLang`、`languages` 与 `platform`；`platform` 决定 `Command`/`Option` 录制与 `⌘⌃⌥⇧` 显示，HTML 仅保留语言模板与启动首帧中文回退。
+- `settings/`：设置 popover 页面、设计令牌（`tokens.css`）、样式与交互脚本。设置项含快捷键、开机自启、界面语言、目标网址、下载位置与恢复默认；下载位置支持文本输入、系统文件夹选择按钮与重置。语言触发器沿用本机 DSH 的 LanguageRow 规格，菜单为自绘下拉（选项由 `get_settings` 的 `languages` 动态渲染：12 种原生名称、顺序与 `lang`，键盘导航）；正文与菜单滚动条使用隐藏原生条的 overlay（正文 l1、菜单 l2）。`get_settings` 的 DTO 下发文案、`htmlLang`、`languages` 与 `platform`；`platform` 决定 `Command`/`Option` 录制与 `⌘⌃⌥⇧` 显示，HTML 仅保留语言模板与启动首帧中文回退。popover 收起/失焦即销毁，重开为全新实例；窗口失焦时提交仍在编辑的 URL / 下载位置输入，页面不再提供隐藏态刷新钩子。
 - `inject/`：注入 `site` webview 的脚本，由 `src-tauri/src/injected.rs` 内联注入，启动数据含 `platform` 与缩放动作名：
   - `links.js`：外链与 `_blank` 拦截。
   - `focus.js`：聚焦最靠下的可见输入框。
