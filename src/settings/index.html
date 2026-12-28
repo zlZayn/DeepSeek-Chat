@@ -19,7 +19,8 @@
       </button>
     </header>
 
-    <main class="content">
+    <div class="content-wrap scroll-host" id="contentWrap">
+      <main class="content" id="contentScroll">
       <section class="group">
         <h2 class="group-title" data-i18n="groupGeneral">通用</h2>
         <div class="card">
@@ -56,7 +57,7 @@
                     <path vector-effect="non-scaling-stroke" d="M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6"></path>
                   </svg>
                 </button>
-                <div class="lang-menu" id="languageMenu" role="menu" aria-labelledby="languageLabel" hidden>
+                <div class="lang-menu scroll-host" id="languageMenu" role="menu" aria-labelledby="languageLabel" hidden>
                   <div class="lang-menu__viewport" id="languageScroll">
                   <button type="button" class="lang-option" role="menuitemradio" aria-checked="true" data-lang="zh" lang="zh-CN"><span class="lang-name">中文</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
                   <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="en" lang="en"><span class="lang-name">English</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
@@ -69,8 +70,8 @@
                   <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="pt" lang="pt-BR"><span class="lang-name">Português</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
                   <button type="button" class="lang-option" role="menuitemradio" aria-checked="false" data-lang="it" lang="it"><span class="lang-name">Italiano</span><svg class="lang-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4"></path></svg></button>
                   </div>
-                  <div class="lang-menu__gutter" id="languageGutter" aria-hidden="true">
-                    <div class="lang-menu__thumb" id="languageThumb"></div>
+                  <div class="scroll-gutter" id="languageGutter" aria-hidden="true">
+                    <div class="scroll-thumb" id="languageThumb"></div>
                   </div>
                 </div>
               </div>
@@ -116,7 +117,11 @@
           </div>
         </div>
       </section>
-    </main>
+      </main>
+      <div class="scroll-gutter" id="contentGutter" aria-hidden="true">
+        <div class="scroll-thumb" id="contentThumb"></div>
+      </div>
+    </div>
 
     <footer class="footer">
       <button type="button" class="ghost-btn" id="restoreBtn" data-i18n="restore">恢复默认</button>

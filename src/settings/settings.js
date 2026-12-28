@@ -26,9 +26,6 @@
   let languageMenuOpen = false;
   let languageSaving = false;
   let languageRequest = 0;
-  let languageScrollDrag = null;
-  let languageScrollTimer = 0;
-  let languageScrollFrame = 0;
   let pickingDownloadDir = false;
 
   const $ = (id) => document.getElementById(id);
@@ -36,6 +33,9 @@
   const el = {
     header: document.querySelector('.header'),
     content: document.querySelector('.content'),
+    contentWrap: $('contentWrap'),
+    contentGutter: $('contentGutter'),
+    contentThumb: $('contentThumb'),
     footer: document.querySelector('.footer'),
     closeBtn: $('closeBtn'),
     languageButton: $('languageButton'),
@@ -154,6 +154,7 @@
       const chrome = el.header.getBoundingClientRect().height + el.footer.getBoundingClientRect().height;
       const height = Math.ceil(chrome + padding + groupsHeight + gap * Math.max(0, groups.length - 1)) + 2;
       Promise.resolve(invoke('fit_settings_window', { height })).catch(() => {});
+      contentScrollbar.queue();
     } catch (_) {}
   }
 
@@ -484,100 +485,135 @@
     el.languageMenu.style.visibility = 'visible';
   }
 
-  function updateLanguageScrollbar() {
-    if (!languageMenuOpen) return;
-    const viewport = el.languageScroll;
-    const gutter = el.languageGutter;
-    const thumb = el.languageThumb;
-    const clientHeight = viewport.clientHeight;
-    const scrollHeight = viewport.scrollHeight;
-    if (clientHeight <= 0 || scrollHeight <= clientHeight + 1) {
-      el.languageMenu.classList.remove('is-scrollable', 'is-scrolling');
-      return;
+  function createOverlayScrollbar({ host, viewport, gutter, thumb, isActive }) {
+    let drag = null;
+    let timer = 0;
+    let frame = 0;
+
+    const active = () => !isActive || isActive();
+
+    function update() {
+      if (!active()) return;
+      const clientHeight = viewport.clientHeight;
+      const scrollHeight = viewport.scrollHeight;
+      if (clientHeight <= 0 || scrollHeight <= clientHeight + 1) {
+        host.classList.remove('is-scrollable', 'is-scrolling');
+        return;
+      }
+      host.classList.add('is-scrollable');
+      const trackHeight = gutter.clientHeight;
+      if (trackHeight <= 0) return;
+      const thumbHeight = Math.max(
+        24,
+        Math.min(trackHeight, Math.round((clientHeight / scrollHeight) * trackHeight)),
+      );
+      const maxTop = Math.max(0, trackHeight - thumbHeight);
+      const maxScroll = Math.max(1, scrollHeight - clientHeight);
+      const scrollTop = Math.max(0, Math.min(maxScroll, viewport.scrollTop));
+      const top = maxTop > 0 ? Math.round((scrollTop / maxScroll) * maxTop) : 0;
+      thumb.style.height = `${thumbHeight}px`;
+      thumb.style.transform = `translateY(${top}px)`;
     }
-    el.languageMenu.classList.add('is-scrollable');
-    const trackHeight = gutter.clientHeight;
-    if (trackHeight <= 0) return;
-    const thumbHeight = Math.max(
-      24,
-      Math.min(trackHeight, Math.round((clientHeight / scrollHeight) * trackHeight)),
-    );
-    const maxTop = Math.max(0, trackHeight - thumbHeight);
-    const maxScroll = Math.max(1, scrollHeight - clientHeight);
-    const scrollTop = Math.max(0, Math.min(maxScroll, viewport.scrollTop));
-    const top = maxTop > 0 ? Math.round((scrollTop / maxScroll) * maxTop) : 0;
-    thumb.style.height = `${thumbHeight}px`;
-    thumb.style.transform = `translateY(${top}px)`;
-  }
 
-  function queueLanguageScrollbar() {
-    if (languageScrollFrame) return;
-    languageScrollFrame = window.requestAnimationFrame(() => {
-      languageScrollFrame = 0;
-      updateLanguageScrollbar();
-    });
-  }
-
-  function onLanguageScroll() {
-    if (!languageMenuOpen) return;
-    el.languageMenu.classList.add('is-scrolling');
-    window.clearTimeout(languageScrollTimer);
-    languageScrollTimer = window.setTimeout(() => {
-      el.languageMenu.classList.remove('is-scrolling');
-    }, 80);
-    updateLanguageScrollbar();
-  }
-
-  function onLanguageThumbPointerDown(event) {
-    if (!languageMenuOpen || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    const trackHeight = el.languageGutter.clientHeight;
-    const thumbRect = el.languageThumb.getBoundingClientRect();
-    const maxTop = trackHeight - thumbRect.height;
-    if (maxTop <= 0) return;
-    event.preventDefault();
-    languageScrollDrag = {
-      pointerId: event.pointerId,
-      gutterTop: el.languageGutter.getBoundingClientRect().top,
-      grabOffset: event.clientY - thumbRect.top,
-      thumbHeight: thumbRect.height,
-      trackHeight,
-      maxScroll: Math.max(1, el.languageScroll.scrollHeight - el.languageScroll.clientHeight),
-    };
-    el.languageMenu.classList.add('is-dragging');
-    window.addEventListener('pointermove', onLanguageThumbPointerMove);
-    window.addEventListener('pointerup', stopLanguageScrollDrag);
-    window.addEventListener('pointercancel', stopLanguageScrollDrag);
-    window.addEventListener('blur', stopLanguageScrollDrag);
-  }
-
-  function onLanguageThumbPointerMove(event) {
-    if (!languageScrollDrag || event.pointerId !== languageScrollDrag.pointerId) return;
-    event.preventDefault();
-    const drag = languageScrollDrag;
-    const top = Math.max(
-      0,
-      Math.min(
-        drag.trackHeight - drag.thumbHeight,
-        event.clientY - drag.gutterTop - drag.grabOffset,
-      ),
-    );
-    const maxTop = Math.max(1, drag.trackHeight - drag.thumbHeight);
-    el.languageScroll.scrollTop = (drag.maxScroll * top) / maxTop;
-    updateLanguageScrollbar();
-  }
-
-  function stopLanguageScrollDrag(event) {
-    if (!languageScrollDrag) return;
-    if (event && event.pointerId !== undefined && event.pointerId !== languageScrollDrag.pointerId) {
-      return;
+    function queue() {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        update();
+      });
     }
-    languageScrollDrag = null;
-    window.removeEventListener('pointermove', onLanguageThumbPointerMove);
-    window.removeEventListener('pointerup', stopLanguageScrollDrag);
-    window.removeEventListener('pointercancel', stopLanguageScrollDrag);
-    window.removeEventListener('blur', stopLanguageScrollDrag);
-    el.languageMenu.classList.remove('is-dragging');
-    updateLanguageScrollbar();
+
+    function onScroll() {
+      if (!active()) return;
+      host.classList.add('is-scrolling');
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => host.classList.remove('is-scrolling'), 80);
+      update();
+    }
+
+    function onPointerMove(event) {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      event.preventDefault();
+      const top = Math.max(
+        0,
+        Math.min(
+          drag.trackHeight - drag.thumbHeight,
+          event.clientY - drag.gutterTop - drag.grabOffset,
+        ),
+      );
+      const maxTop = Math.max(1, drag.trackHeight - drag.thumbHeight);
+      viewport.scrollTop = (drag.maxScroll * top) / maxTop;
+      update();
+    }
+
+    function stopDrag(event) {
+      if (!drag) return;
+      if (event && event.pointerId !== undefined && event.pointerId !== drag.pointerId) return;
+      drag = null;
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', stopDrag);
+      window.removeEventListener('pointercancel', stopDrag);
+      window.removeEventListener('blur', stopDrag);
+      host.classList.remove('is-dragging');
+      update();
+    }
+
+    function onPointerDown(event) {
+      if (!active() || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if (!host.classList.contains('is-scrollable')) return;
+      const trackHeight = gutter.clientHeight;
+      const thumbRect = thumb.getBoundingClientRect();
+      const maxTop = trackHeight - thumbRect.height;
+      if (maxTop <= 0) return;
+      event.preventDefault();
+      drag = {
+        pointerId: event.pointerId,
+        gutterTop: gutter.getBoundingClientRect().top,
+        grabOffset: event.clientY - thumbRect.top,
+        thumbHeight: thumbRect.height,
+        trackHeight,
+        maxScroll: Math.max(1, viewport.scrollHeight - viewport.clientHeight),
+      };
+      host.classList.add('is-dragging');
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', stopDrag);
+      window.addEventListener('pointercancel', stopDrag);
+      window.addEventListener('blur', stopDrag);
+    }
+
+    function reset() {
+      stopDrag();
+      window.clearTimeout(timer);
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      host.classList.remove('is-scrollable', 'is-scrolling', 'is-dragging');
+    }
+
+    viewport.addEventListener('scroll', onScroll, { passive: true });
+    host.addEventListener('focusin', queue);
+    thumb.addEventListener('pointerdown', onPointerDown);
+
+    return { update, queue, reset };
+  }
+
+  const languageScrollbar = createOverlayScrollbar({
+    host: el.languageMenu,
+    viewport: el.languageScroll,
+    gutter: el.languageGutter,
+    thumb: el.languageThumb,
+    isActive: () => languageMenuOpen,
+  });
+  const contentScrollbar = createOverlayScrollbar({
+    host: el.contentWrap,
+    viewport: el.content,
+    gutter: el.contentGutter,
+    thumb: el.contentThumb,
+  });
+  if (typeof ResizeObserver === 'function') {
+    const contentObserver = new ResizeObserver(() => contentScrollbar.queue());
+    contentObserver.observe(el.content);
   }
 
   function openLanguageMenu() {
@@ -592,19 +628,13 @@
       selected.focus({ preventScroll: true });
       selected.scrollIntoView({ block: 'nearest' });
     }
-    updateLanguageScrollbar();
-    queueLanguageScrollbar();
+    languageScrollbar.update();
+    languageScrollbar.queue();
   }
 
   function closeLanguageMenu(restoreFocus) {
     if (!languageMenuOpen) return;
-    stopLanguageScrollDrag();
-    window.clearTimeout(languageScrollTimer);
-    if (languageScrollFrame) {
-      window.cancelAnimationFrame(languageScrollFrame);
-      languageScrollFrame = 0;
-    }
-    el.languageMenu.classList.remove('is-scrollable', 'is-scrolling', 'is-dragging');
+    languageScrollbar.reset();
     languageMenuOpen = false;
     el.languageMenu.hidden = true;
     el.languageButton.setAttribute('aria-expanded', 'false');
@@ -683,9 +713,6 @@
         closeLanguageMenu(true);
       }
     });
-    el.languageScroll.addEventListener('scroll', onLanguageScroll, { passive: true });
-    el.languageMenu.addEventListener('focusin', queueLanguageScrollbar);
-    el.languageThumb.addEventListener('pointerdown', onLanguageThumbPointerDown);
     document.addEventListener(
       'pointerdown',
       (event) => {
@@ -703,7 +730,10 @@
     el.content.addEventListener('scroll', () => closeLanguageMenu(false), {
       passive: true,
     });
-    window.addEventListener('resize', () => closeLanguageMenu(false));
+    window.addEventListener('resize', () => {
+      closeLanguageMenu(false);
+      contentScrollbar.queue();
+    });
     window.addEventListener('blur', () => closeLanguageMenu(false));
 
     el.hotkeyBtn.addEventListener('click', () => {
