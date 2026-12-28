@@ -34,6 +34,7 @@ const REVEAL_FALLBACK_MS: u64 = 1500;
 const BLUR_HIDE_DELAY_MS: u64 = 160;
 const GEAR_REOPEN_GUARD_MS: u64 = 150;
 const REOPEN_WAIT_MS: u64 = 1000;
+const POPOVER_MAIN_WAIT_MS: u64 = 5000;
 const POPOVER_MARGIN: f64 = 10.0;
 const MIN_HEIGHT: f64 = 360.0;
 const MAX_HEIGHT: f64 = 1200.0;
@@ -150,18 +151,34 @@ fn request_create(app: &AppHandle) {
         finish_opening(app);
         return;
     }
-    #[cfg(target_os = "windows")]
-    {
-        let handle = app.clone();
-        // Creating a webview from the main thread inside callbacks can deadlock on Windows.
-        std::thread::spawn(move || create_if_wanted(&handle));
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let handle = app.clone();
-        // macOS can only create windows on the main thread.
-        let _ = app.run_on_main_thread(move || create_if_wanted(&handle));
-    }
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        if !window::wait_until_visible(&handle, POPOVER_MAIN_WAIT_MS) {
+            eprintln!("failed to open settings window: main window unavailable");
+            if !RETRY.load(Ordering::SeqCst) {
+                dismiss();
+            }
+            finish_opening(&handle);
+            return;
+        }
+        #[cfg(target_os = "windows")]
+        {
+            // Creating a webview from the main thread inside callbacks can deadlock on Windows.
+            create_if_wanted(&handle);
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            // macOS can only create windows on the main thread.
+            let target = handle.clone();
+            if let Err(err) = handle.run_on_main_thread(move || create_if_wanted(&target)) {
+                eprintln!("failed to schedule settings window creation: {err}");
+                if !RETRY.load(Ordering::SeqCst) {
+                    dismiss();
+                }
+                finish_opening(&handle);
+            }
+        }
+    });
 }
 
 fn create_if_wanted(handle: &AppHandle) {

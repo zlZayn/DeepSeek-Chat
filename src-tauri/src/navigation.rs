@@ -70,6 +70,7 @@ fn dispatch(app: &AppHandle, name: &str, url: &Url) {
         action::ZOOM_IN => window::zoom_in(app),
         action::ZOOM_OUT => window::zoom_out(app),
         action::ZOOM_RESET => window::zoom_reset(app),
+        action::ACTIVITY => window::set_site_busy(parse_busy(url)),
         action::THEME => {
             let (dark, tokens) = parse_theme(url);
             window::apply_theme(app, dark, tokens);
@@ -92,6 +93,11 @@ fn parse_theme(url: &Url) -> (bool, ThemeTokens) {
     }
     let tokens = serde_json::from_value(Value::Object(map)).unwrap_or_default();
     (dark, tokens)
+}
+
+fn parse_busy(url: &Url) -> bool {
+    url.query_pairs()
+        .any(|(key, value)| key == "busy" && value == "1")
 }
 
 fn open_external_query(url: &Url) {
@@ -172,5 +178,13 @@ mod tests {
         assert_eq!(tokens.fg.as_deref(), Some("#f9fafb"));
         assert_eq!(tokens.accent.as_deref(), Some("#5686fe"));
         assert!(tokens.brand.is_none());
+    }
+
+    #[test]
+    fn parses_site_activity() {
+        let busy = Url::parse("http://tauri.localhost/__dsc_action__/activity?busy=1").unwrap();
+        let idle = Url::parse("http://tauri.localhost/__dsc_action__/activity?busy=0").unwrap();
+        assert!(parse_busy(&busy));
+        assert!(!parse_busy(&idle));
     }
 }

@@ -1,6 +1,7 @@
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use tauri::webview::DownloadEvent;
@@ -11,6 +12,20 @@ use crate::i18n;
 use crate::settings::AppState;
 
 static PENDING_DESTINATIONS: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
+static ACTIVE_DOWNLOADS: AtomicUsize = AtomicUsize::new(0);
+
+/// Downloads currently in flight; idle reclaim waits until none remain.
+pub fn has_active() -> bool {
+    ACTIVE_DOWNLOADS.load(Ordering::SeqCst) > 0
+}
+
+/// A fresh main webview means any previous in-flight download is gone.
+pub fn reset_state() {
+    ACTIVE_DOWNLOADS.store(0, Ordering::SeqCst);
+    if let Ok(mut pending) = PENDING_DESTINATIONS.lock() {
+        pending.clear();
+    }
+}
 
 pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
     match event {
@@ -28,6 +43,7 @@ pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
                 *destination = unique_path(&dir, &name);
             }
             remember_destination(url.as_str(), destination);
+            ACTIVE_DOWNLOADS.fetch_add(1, Ordering::SeqCst);
             true
         }
         DownloadEvent::Finished {
@@ -35,6 +51,9 @@ pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
             path,
             success,
         } => {
+            let _ = ACTIVE_DOWNLOADS.try_update(Ordering::SeqCst, Ordering::SeqCst, |active| {
+                Some(active.saturating_sub(1))
+            });
             let tracked = take_destination(url.as_str());
             let path = path.or(tracked);
             let language = app.state::<AppState>().snapshot().language;

@@ -5,7 +5,7 @@ use crate::i18n;
 use crate::language::Language;
 use crate::window::ThemeTokens;
 
-/// Scripts injected into the site webview: sentinel protocol, focus, downloads, zoom and theme.
+/// Scripts injected into the site webview: sentinel protocol, focus, downloads, zoom, theme and activity.
 pub fn site_script() -> String {
     let boot = json!({
         "platform": std::env::consts::OS,
@@ -16,15 +16,17 @@ pub fn site_script() -> String {
             "zoomIn": action::ZOOM_IN,
             "zoomOut": action::ZOOM_OUT,
             "zoomReset": action::ZOOM_RESET,
+            "activity": action::ACTIVITY,
         },
     });
     format!(
-        "window.__dscBoot = {boot};\n{}\n{}\n{}\n{}\n{}",
+        "window.__dscBoot = {boot};\n{}\n{}\n{}\n{}\n{}\n{}",
         include_str!("../../src/inject/links.js"),
         include_str!("../../src/inject/focus.js"),
         include_str!("../../src/inject/download.js"),
         include_str!("../../src/inject/zoom.js"),
         include_str!("../../src/inject/theme.js"),
+        include_str!("../../src/inject/activity.js"),
     )
 }
 
@@ -117,6 +119,7 @@ mod tests {
         assert!(script.contains("window.__dscBoot"));
         assert!(script.contains("\"openExternal\":\"open-external\""));
         assert!(script.contains("\"zoomIn\":\"zoom-in\""));
+        assert!(script.contains("\"activity\":\"activity\""));
         assert!(script.contains("\"platform\":\""));
         assert!(script.contains("window.__dscFocusComposer"));
         assert!(script.contains("window.__dscDownloadNotice"));

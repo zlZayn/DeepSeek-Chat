@@ -3,7 +3,7 @@ use tauri::menu::{
 };
 use tauri::{AppHandle, Manager};
 
-use crate::constants::{APP_NAME, MAC_MENU_HIDE, MAC_MENU_SETTINGS};
+use crate::constants::{APP_NAME, MAC_MENU_HIDE, MAC_MENU_MINIMIZE, MAC_MENU_SETTINGS};
 use crate::{i18n, settings::AppState};
 
 /// Install the standard macOS menu while keeping shell actions localized.
@@ -23,6 +23,13 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
         labels.hide_window,
         true,
         Some("Command+W"),
+    )?;
+    let minimize = MenuItem::with_id(
+        app,
+        MAC_MENU_MINIMIZE,
+        labels.minimize,
+        true,
+        Some("Command+M"),
     )?;
 
     let app_menu = Submenu::with_items(
@@ -68,7 +75,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
         "Window",
         true,
         &[
-            &Predefined::minimize(app, None)?,
+            &minimize,
             &Predefined::maximize(app, None)?,
             &Predefined::separator(app)?,
             &hide,

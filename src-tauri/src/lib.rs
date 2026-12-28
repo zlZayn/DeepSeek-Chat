@@ -62,6 +62,7 @@ pub fn run() {
             match event.id().as_ref() {
                 crate::constants::MAC_MENU_SETTINGS => crate::settings_window::open(app),
                 crate::constants::MAC_MENU_HIDE => window::hide(app),
+                crate::constants::MAC_MENU_MINIMIZE => window::minimize(app),
                 _ => {}
             }
             #[cfg(not(target_os = "macos"))]
@@ -71,7 +72,12 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building application")
         .run(|app, event| match event {
-            tauri::RunEvent::ExitRequested { .. } => window::save_geometry(app),
+            tauri::RunEvent::ExitRequested { api, code, .. } => {
+                window::save_geometry(app);
+                if window::keep_alive_on_reclaim(code) {
+                    api.prevent_exit();
+                }
+            }
             #[cfg(target_os = "macos")]
             tauri::RunEvent::Reopen { .. } => window::show(app),
             _ => {}
@@ -89,9 +95,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("failed to install macOS menu: {err}");
     }
     tray::create(&handle)?;
+    window::start_idle_watch(&handle);
 
     let launch_hidden = has_flag(std::env::args().skip(1), AUTOSTART_ARG);
-    window::create_main_window(&handle, !launch_hidden)?;
+    if !launch_hidden {
+        window::create_main_window(&handle)?;
+    }
     tray::refresh(&handle);
 
     if let Some(accelerator) = settings.hotkey.as_deref() {

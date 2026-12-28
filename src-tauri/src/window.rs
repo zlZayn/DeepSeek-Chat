@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
-use std::time::Duration;
+use std::sync::{Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
@@ -14,7 +14,7 @@ use crate::constants::{
     APP_NAME, DEFAULT_HEIGHT, DEFAULT_WIDTH, MAIN_WINDOW, MIN_HEIGHT, MIN_WIDTH, SITE_WEBVIEW,
     TITLEBAR_PAGE, TITLEBAR_WEBVIEW, TOP_BAR_HEIGHT,
 };
-use crate::settings::{default_url, validate_url, AppState};
+use crate::settings::{default_url, validate_url, AppState, WindowGeometry};
 use crate::{geometry, injected, navigation, settings_window, tray};
 
 static LAST_MAXIMIZED: AtomicBool = AtomicBool::new(false);
@@ -23,10 +23,43 @@ static CURRENT_DARK: AtomicBool = AtomicBool::new(false);
 static DARK_REPORTED: AtomicBool = AtomicBool::new(false);
 static THEME_TOKENS: Mutex<Option<ThemeTokens>> = Mutex::new(None);
 static ZOOM_LEVEL: Mutex<f64> = Mutex::new(1.0);
+static SITE_BUSY: AtomicBool = AtomicBool::new(false);
+static RECLAIM_EXIT_GUARD: AtomicBool = AtomicBool::new(false);
+static LAST_GEOMETRY: Mutex<Option<WindowGeometry>> = Mutex::new(None);
 const FOCUS_DELAY_MS: u64 = 120;
 const ZOOM_MIN: f64 = 0.5;
 const ZOOM_MAX: f64 = 3.0;
 const ZOOM_STEP: f64 = 0.1;
+const IDLE_EVICT_AFTER: Duration = Duration::from_secs(60 * 60);
+const IDLE_RETRY: Duration = Duration::from_secs(60);
+const MAIN_DESTROY_WAIT_MS: u64 = 3000;
+
+// Main-window lifecycle: `creating` serializes asynchronous creation, `destroying`
+// marks an idle reclaim whose old window may still be leaving the manager,
+// `focus_on_show` accumulates a show request that arrived mid-creation, and
+// `hidden_since` drives idle reclaim while the window is hidden or minimized.
+struct MainState {
+    creating: bool,
+    destroying: bool,
+    focus_on_show: bool,
+    hidden_since: Option<Instant>,
+}
+
+static MAIN_STATE: Mutex<MainState> = Mutex::new(MainState {
+    creating: false,
+    destroying: false,
+    focus_on_show: false,
+    hidden_since: None,
+});
+static MAIN_STATE_CVAR: Condvar = Condvar::new();
+
+fn main_state() -> std::sync::MutexGuard<'static, MainState> {
+    MAIN_STATE.lock().unwrap_or_else(|err| err.into_inner())
+}
+
+fn notify_main_state() {
+    MAIN_STATE_CVAR.notify_all();
+}
 
 /// Site palette forwarded to the title bar. Missing keys keep CSS fallbacks.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -81,7 +114,16 @@ pub fn main_window(app: &AppHandle) -> Option<Window> {
     app.get_window(MAIN_WINDOW)
 }
 
-pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> {
+pub fn create_main_window(app: &AppHandle) -> tauri::Result<Window> {
+    let win = build_main_window(app)?;
+    let _ = win.show();
+    let _ = win.set_focus();
+    focus_composer(app);
+    Ok(win)
+}
+
+fn build_main_window(app: &AppHandle) -> tauri::Result<Window> {
+    crate::downloads::reset_state();
     let settings = app.state::<AppState>().snapshot();
     let url = validate_url(&settings.url).unwrap_or_else(|_| default_url());
 
@@ -129,6 +171,10 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> 
             })
             .on_download(move |_, event| crate::downloads::handle_event(&download_app, event))
             .on_page_load(|webview, payload| {
+                if matches!(payload.event(), PageLoadEvent::Started) {
+                    SITE_BUSY.store(false, Ordering::SeqCst);
+                    return;
+                }
                 if matches!(payload.event(), PageLoadEvent::Finished) {
                     let app = webview.app_handle();
                     sync_shell_state(app);
@@ -151,11 +197,15 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> 
             api.prevent_close();
             hide(&event_app);
         }
+        WindowEvent::Focused(true) => mark_active(),
+        WindowEvent::Destroyed => mark_destroyed(),
         WindowEvent::Resized(_) => {
             layout(&event_app);
+            cache_window_geometry(&event_app);
             sync_maximized_state(&event_app);
             sync_minimized_state(&event_app);
         }
+        WindowEvent::Moved(_) => cache_window_geometry(&event_app),
         WindowEvent::ScaleFactorChanged {
             scale_factor,
             new_inner_size,
@@ -170,12 +220,10 @@ pub fn create_main_window(app: &AppHandle, show: bool) -> tauri::Result<Window> 
         .map_or_else(|| geometry::initial(app), |saved| geometry::clamp(app, saved))
         .apply(&win);
     layout(app);
-
-    if show {
-        let _ = win.show();
-        let _ = win.set_focus();
-        focus_composer(app);
-    }
+    LAST_MAXIMIZED.store(false, Ordering::SeqCst);
+    LAST_MINIMIZED.store(false, Ordering::SeqCst);
+    SITE_BUSY.store(false, Ordering::SeqCst);
+    let _ = capture_geometry(&win);
     Ok(win)
 }
 
@@ -215,25 +263,82 @@ pub fn reveal(win: &Window) {
 }
 
 pub fn show(app: &AppHandle) {
-    let Some(win) = main_window(app) else {
-        return;
-    };
-    geometry::clamp_visible(app, &win);
-    reveal(&win);
-    settings_window::hide(app);
-    focus_composer(app);
-    tray::refresh(app);
+    request_show(app, true);
 }
 
 /// Bring the main window forward for the settings popover without touching
 /// the composer focus (the popover takes focus right after).
 pub fn ensure_visible(app: &AppHandle) {
-    let Some(win) = main_window(app) else {
+    request_show(app, false);
+}
+
+fn request_show(app: &AppHandle, focus: bool) {
+    let mut st = main_state();
+    if st.creating || st.destroying {
+        queue_show_locked(app, &mut st, focus);
         return;
-    };
-    geometry::clamp_visible(app, &win);
-    reveal(&win);
-    tray::refresh(app);
+    }
+    let win = app.get_window(MAIN_WINDOW);
+    if st.hidden_since.take().is_some() {
+        notify_main_state();
+    }
+    if let Some(win) = win {
+        drop(st);
+        geometry::clamp_visible(app, &win);
+        reveal(&win);
+        if focus {
+            settings_window::hide(app);
+            focus_composer(app);
+        }
+        tray::refresh(app);
+    } else {
+        queue_show_locked(app, &mut st, focus);
+    }
+}
+
+fn queue_show_locked(app: &AppHandle, st: &mut MainState, focus: bool) {
+    st.focus_on_show |= focus;
+    st.hidden_since = None;
+    if !st.creating {
+        start_creation_locked(app, st);
+    }
+    notify_main_state();
+}
+
+fn start_creation_locked(app: &AppHandle, st: &mut MainState) {
+    if st.creating {
+        return;
+    }
+    st.creating = true;
+    let handle = app.clone();
+    std::thread::spawn(move || creation_worker(handle));
+}
+
+/// Wait until a fresh main window is visible; call only from a background thread.
+pub fn wait_until_visible(app: &AppHandle, timeout_ms: u64) -> bool {
+    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+    loop {
+        let waiting = {
+            let st = main_state();
+            st.creating || st.destroying
+        };
+        if !waiting {
+            if let Some(win) = app.get_window(MAIN_WINDOW) {
+                if win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false) {
+                    return true;
+                }
+            }
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+pub fn set_site_busy(busy: bool) {
+    SITE_BUSY.store(busy, Ordering::SeqCst);
+    notify_main_state();
 }
 
 /// Give the site webview focus and land the caret in the chat composer.
@@ -264,7 +369,11 @@ pub fn hide(app: &AppHandle) {
         return;
     };
     save_geometry(app);
-    let _ = win.hide();
+    if let Err(err) = win.hide() {
+        eprintln!("failed to hide main window: {err}");
+    } else {
+        mark_hidden();
+    }
     settings_window::hide(app);
     tray::refresh(app);
 }
@@ -273,15 +382,35 @@ pub fn save_geometry(app: &AppHandle) {
     let Some(win) = main_window(app) else {
         return;
     };
-    if let Some(saved) = geometry::capture(&win) {
+    let saved = capture_geometry(&win).or_else(cached_geometry);
+    if let Some(saved) = saved {
         app.state::<AppState>()
             .update(|settings| settings.window = Some(saved));
     }
 }
 
+fn capture_geometry(win: &Window) -> Option<WindowGeometry> {
+    let captured = geometry::capture(win)?;
+    if let Ok(mut cached) = LAST_GEOMETRY.lock() {
+        *cached = Some(captured);
+    }
+    Some(captured)
+}
+
+fn cache_window_geometry(app: &AppHandle) {
+    if let Some(win) = main_window(app) {
+        let _ = capture_geometry(&win);
+    }
+}
+
+fn cached_geometry() -> Option<WindowGeometry> {
+    LAST_GEOMETRY.lock().ok().and_then(|cached| *cached)
+}
+
 /// The tray icon steals focus when clicked, so rely on visibility only.
 pub fn toggle_from_tray(app: &AppHandle) {
     let Some(win) = main_window(app) else {
+        show(app);
         return;
     };
     let visible = win.is_visible().unwrap_or(false);
@@ -297,6 +426,7 @@ pub fn toggle_from_tray(app: &AppHandle) {
 /// settings popover is open; otherwise it brings the main window forward.
 pub fn toggle_from_hotkey(app: &AppHandle) {
     let Some(win) = main_window(app) else {
+        show(app);
         return;
     };
     let visible = win.is_visible().unwrap_or(false);
@@ -311,6 +441,258 @@ pub fn toggle_from_hotkey(app: &AppHandle) {
 
 fn hotkey_hides(visible: bool, minimized: bool, focused: bool, settings_open: bool) -> bool {
     visible && !minimized && (focused || settings_open)
+}
+
+fn mark_hidden() {
+    let mut st = main_state();
+    if st.destroying || st.hidden_since.is_some() {
+        return;
+    }
+    st.hidden_since = Some(Instant::now());
+    notify_main_state();
+}
+
+fn mark_active() {
+    let mut st = main_state();
+    if st.hidden_since.take().is_some() {
+        notify_main_state();
+    }
+}
+
+fn mark_destroyed() {
+    let mut st = main_state();
+    st.destroying = false;
+    if st.hidden_since.take().is_some() {
+        notify_main_state();
+    }
+}
+
+fn creation_worker(app: AppHandle) {
+    let deadline = Instant::now() + Duration::from_millis(MAIN_DESTROY_WAIT_MS);
+    loop {
+        if app.get_window(MAIN_WINDOW).is_none() {
+            break;
+        }
+        if Instant::now() >= deadline {
+            eprintln!("main window was not destroyed in time; reopen skipped");
+            let mut st = main_state();
+            st.creating = false;
+            st.focus_on_show = false;
+            notify_main_state();
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    {
+        let mut st = main_state();
+        st.destroying = false;
+    }
+    match build_on_ui_thread(&app) {
+        Ok(win) => {
+            let focus = {
+                let mut st = main_state();
+                st.creating = false;
+                let focus = st.focus_on_show;
+                st.focus_on_show = false;
+                st.hidden_since = None;
+                notify_main_state();
+                focus
+            };
+            geometry::clamp_visible(&app, &win);
+            reveal(&win);
+            sync_shell_state(&app);
+            if focus {
+                settings_window::hide(&app);
+                focus_composer(&app);
+            }
+            tray::refresh(&app);
+        }
+        Err(err) => {
+            eprintln!("failed to create main window: {err}");
+            let has_partial = main_window(&app).is_some();
+            {
+                let mut st = main_state();
+                st.creating = false;
+                st.destroying = has_partial;
+                st.focus_on_show = false;
+                st.hidden_since = None;
+                notify_main_state();
+            }
+            if has_partial {
+                destroy_partial_main(&app);
+            }
+            tray::refresh(&app);
+        }
+    }
+}
+
+fn destroy_partial_main(app: &AppHandle) {
+    let Some(win) = main_window(app) else {
+        let mut st = main_state();
+        st.destroying = false;
+        notify_main_state();
+        return;
+    };
+    RECLAIM_EXIT_GUARD.store(true, Ordering::SeqCst);
+    if let Err(err) = win.destroy() {
+        eprintln!("failed to destroy incomplete main window: {err}");
+        RECLAIM_EXIT_GUARD.store(false, Ordering::SeqCst);
+        let mut st = main_state();
+        st.destroying = false;
+        notify_main_state();
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn build_on_ui_thread(app: &AppHandle) -> Result<Window, String> {
+    build_main_window(app).map_err(|err| err.to_string())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn build_on_ui_thread(app: &AppHandle) -> Result<Window, String> {
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(build_main_window(&handle));
+    })
+    .map_err(|err| err.to_string())?;
+    rx.recv()
+        .map_err(|_| "main window creation cancelled".to_string())?
+        .map_err(|err| err.to_string())
+}
+
+pub fn start_idle_watch(app: &AppHandle) {
+    let handle = app.clone();
+    std::thread::spawn(move || idle_watcher(handle));
+}
+
+fn idle_watcher(app: AppHandle) {
+    loop {
+        let since = {
+            let mut st = main_state();
+            loop {
+                let Some(since) = st.hidden_since else {
+                    let (guard, _) = MAIN_STATE_CVAR
+                        .wait_timeout(st, IDLE_RETRY)
+                        .unwrap_or_else(|err| err.into_inner());
+                    st = guard;
+                    if st.hidden_since.is_none() && !st.creating && !st.destroying {
+                        drop(st);
+                        poll_minimized(&app);
+                        st = main_state();
+                    }
+                    continue;
+                };
+                let deadline = since + IDLE_EVICT_AFTER;
+                let now = Instant::now();
+                if st.creating || st.destroying {
+                    let (guard, _) = MAIN_STATE_CVAR
+                        .wait_timeout(st, IDLE_RETRY)
+                        .unwrap_or_else(|err| err.into_inner());
+                    st = guard;
+                    continue;
+                }
+                if reclaim_due(since, now) {
+                    break since;
+                }
+                let (guard, _) = MAIN_STATE_CVAR
+                    .wait_timeout(st, deadline - now)
+                    .unwrap_or_else(|err| err.into_inner());
+                st = guard;
+            }
+        };
+        if !can_reclaim(&app) {
+            let guard = main_state();
+            let _ = MAIN_STATE_CVAR.wait_timeout(guard, IDLE_RETRY);
+            continue;
+        }
+        let mut st = main_state();
+        let due = st.hidden_since == Some(since)
+            && !st.creating
+            && !st.destroying
+            && reclaim_due(since, Instant::now());
+        if !due {
+            continue;
+        }
+        st.destroying = true;
+        st.hidden_since = None;
+        notify_main_state();
+        drop(st);
+        reclaim_main(&app);
+    }
+}
+
+fn can_reclaim(app: &AppHandle) -> bool {
+    let Some(win) = main_window(app) else {
+        return false;
+    };
+    let inactive = !win.is_visible().unwrap_or(false) || win.is_minimized().unwrap_or(false);
+    inactive
+        && eviction_safe(
+            settings_window::dialog_active(),
+            crate::hotkey::is_recording(),
+            crate::downloads::has_active(),
+            SITE_BUSY.load(Ordering::SeqCst),
+        )
+}
+
+fn poll_minimized(app: &AppHandle) {
+    let Some(win) = main_window(app) else {
+        return;
+    };
+    if win.is_minimized().unwrap_or(false) {
+        settings_window::hide(app);
+        if win.is_minimized().unwrap_or(false) {
+            mark_hidden();
+        }
+    }
+}
+
+fn eviction_safe(
+    dialog_active: bool,
+    recording: bool,
+    downloads_active: bool,
+    site_busy: bool,
+) -> bool {
+    !(dialog_active || recording || downloads_active || site_busy)
+}
+
+fn reclaim_due(since: Instant, now: Instant) -> bool {
+    now.saturating_duration_since(since) >= IDLE_EVICT_AFTER
+}
+
+fn reclaim_main(app: &AppHandle) {
+    save_geometry(app);
+    let Some(win) = main_window(app) else {
+        let mut st = main_state();
+        st.destroying = false;
+        notify_main_state();
+        return;
+    };
+    RECLAIM_EXIT_GUARD.store(true, Ordering::SeqCst);
+    if let Err(err) = win.destroy() {
+        eprintln!("failed to destroy idle main window: {err}");
+        RECLAIM_EXIT_GUARD.store(false, Ordering::SeqCst);
+        let mut st = main_state();
+        st.destroying = false;
+        st.hidden_since = Some(Instant::now());
+        notify_main_state();
+    }
+}
+
+/// Destroying the last window for idle reclaim emits an exit request without
+/// an exit code; keep the tray and shortcut alive for exactly that request.
+pub fn keep_alive_on_reclaim(code: Option<i32>) -> bool {
+    if code.is_some() {
+        RECLAIM_EXIT_GUARD.store(false, Ordering::SeqCst);
+        return false;
+    }
+    let reclaiming = RECLAIM_EXIT_GUARD.swap(false, Ordering::SeqCst);
+    keeps_alive_on_exit_request(code, reclaiming)
+}
+
+fn keeps_alive_on_exit_request(code: Option<i32>, reclaiming: bool) -> bool {
+    code.is_none() && reclaiming
 }
 
 pub fn navigate(app: &AppHandle, url: Url) -> tauri::Result<()> {
@@ -352,7 +734,12 @@ pub fn minimize(app: &AppHandle) {
         return;
     }
     if let Some(win) = main_window(app) {
-        let _ = win.minimize();
+        save_geometry(app);
+        if let Err(err) = win.minimize() {
+            eprintln!("failed to minimize main window: {err}");
+        } else {
+            mark_hidden();
+        }
     }
     settings_window::hide(app);
     tray::refresh(app);
@@ -450,6 +837,9 @@ fn sync_minimized_state(app: &AppHandle) {
     if LAST_MINIMIZED.swap(minimized, Ordering::SeqCst) != minimized {
         if minimized {
             settings_window::hide(app);
+            mark_hidden();
+        } else {
+            mark_active();
         }
         tray::refresh(app);
     }
@@ -466,5 +856,35 @@ mod tests {
         assert!(!hotkey_hides(true, false, false, false));
         assert!(!hotkey_hides(false, false, true, false));
         assert!(!hotkey_hides(true, true, true, true));
+    }
+
+    #[test]
+    fn reclaims_after_idle_timeout() {
+        let now = Instant::now();
+        assert!(!reclaim_due(
+            now,
+            now + IDLE_EVICT_AFTER - Duration::from_secs(1)
+        ));
+        assert!(reclaim_due(now, now + IDLE_EVICT_AFTER));
+        assert!(reclaim_due(
+            now,
+            now + IDLE_EVICT_AFTER + Duration::from_secs(1)
+        ));
+    }
+
+    #[test]
+    fn skips_reclaim_while_work_is_active() {
+        assert!(eviction_safe(false, false, false, false));
+        assert!(!eviction_safe(true, false, false, false));
+        assert!(!eviction_safe(false, true, false, false));
+        assert!(!eviction_safe(false, false, true, false));
+        assert!(!eviction_safe(false, false, false, true));
+    }
+
+    #[test]
+    fn only_reclaim_exit_request_is_kept_alive() {
+        assert!(keeps_alive_on_exit_request(None, true));
+        assert!(!keeps_alive_on_exit_request(None, false));
+        assert!(!keeps_alive_on_exit_request(Some(0), true));
     }
 }
