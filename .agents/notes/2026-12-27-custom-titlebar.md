@@ -18,6 +18,6 @@
 - Tauri unstable 多 WebView：官方仍未稳定，维护成本高，未采用。
 
 ## 影响
-- 失去 Windows 11 悬停最大化贴靠气泡与 Alt+Space 系统菜单。
+- 失去 Windows 11 悬停最大化贴靠气泡与 `Alt+Space` 系统菜单。
 - 拖动贴边、双击最大化、四边原生缩放仍可用。
 - 顶栏不向网页开放 Tauri IPC，DeepSeek 改版时只需复核布局偏移。

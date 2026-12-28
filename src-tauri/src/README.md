@@ -9,11 +9,11 @@
 - `constants.rs`：应用名、默认网址、窗口尺寸、webview label 与页面、动作名与前缀、macOS 菜单 ID；改尺寸同步 `window.rs`、`geometry.rs`、`settings_window.rs`；改 label/页面同步 `window.rs`、`settings_window.rs`；改动作（含 `zoom-in` / `zoom-out` / `zoom-reset`）同步 `injected.rs`、`navigation.rs`、`../../src/inject/` 与 `../../src/titlebar/`；改菜单 ID 同步 `macos_menu.rs`、`lib.rs`。
 - `settings.rs`：配置结构（含 `download_dir`）、校验、语言与原子落盘；`Language` 支持 10 种语言，默认取系统 locale 主语言，不支持时回退 `en`；`ALL` 仅测试使用；改字段同步 `commands.rs`、`downloads.rs` 与 `../../src/settings/settings.js`。
 - `downloads.rs`：`on_download` 事件处理；`Requested` 按配置目录或目标目录改写文件名并记录 URL→目标路径，`Finished` 在 macOS 无 `path` 时回退记录路径并发送提示/写 stderr；目录校验与同名 ` (n)` 去重（超限回退时间戳）；改规则同步 `window.rs`、`settings.rs`、`commands.rs` 与 `../../src/settings/settings.js`。
-- `i18n.rs`：界面文案单一来源：10 套 `Labels`、按语言生成的下载提示模板（空文件名用 `file_fallback`）与按平台区分的快捷键修饰键提示（macOS：Command/Option；其他：Ctrl/Alt）；新增语言或键同步 `settings.rs`（`Language`）、`commands.rs`（`htmlLang`）、`../../src/settings/index.html` 选项，以及 `tray.rs`、`injected.rs`、`macos_menu.rs`、`../../src/settings/settings.js`、`../../src/titlebar/titlebar.js` 的键名。
+- `i18n.rs`：界面文案单一来源：10 套 `Labels`、按语言生成的下载提示模板（空文件名用 `file_fallback`）与按平台区分的快捷键修饰键提示（macOS：`Command`/`Option`；其他：`Ctrl`/`Alt`）；新增语言或键同步 `settings.rs`（`Language`）、`commands.rs`（`htmlLang`）、`../../src/settings/index.html` 选项，以及 `tray.rs`、`injected.rs`、`macos_menu.rs`、`../../src/settings/settings.js`、`../../src/titlebar/titlebar.js` 的键名。
 - `geometry.rs`：初始定位与多屏防越界；改尺寸策略同步 `constants.rs`。
 - `window.rs`：主窗口与双 webview 生命周期（布局、显隐、置顶、最大化/最小化、拖动、聚焦、主题缓存、顶栏状态同步、下载交给 `downloads::handle_event`、页面缩放）；缩放级别与步进以架构文档为准，`apply_zoom` 在页面加载完成后重放；`start_drag` 仅在非 macOS 平台后台调用 `start_dragging`（macOS 为空操作）；macOS 最小化后延迟刷新托盘；改布局、动作或缩放同步 `navigation.rs`、`injected.rs`、`downloads.rs`、`../../src/titlebar/` 与 `../../src/inject/`。
 - `window_drag.rs`：应用命令 `start_window_drag`（仅 macOS 生效，其他平台空操作）。主线程读取 `NSApp.currentEvent` 与左键状态：本窗口左键按下/拖动直接使用，否则在窗口内指针位置合成 `LeftMouseDown` 后调用 `performWindowDragWithEvent:`，避免 tao `start_dragging` 在 IPC 到达时事件缺失或陈旧导致拖不动/跳位；改 macOS 拖拽同步 `lib.rs`、`../../src/titlebar/titlebar.js` 与 `../Cargo.toml` 的 macOS 依赖。
-- `settings_window.rs`：设置 popover 创建线程分平台（Windows 后台线程；macOS 及其他非 Windows 平台经 `run_on_main_thread` 在主线程创建）；macOS 上 `monitor_from_point` 使用逻辑点（按窗口缩放换算中心坐标）；定位、高度自适应、失焦/主窗隐藏/最小化收起、主题同步；`DialogGuard` 在原生对话框期间暂停失焦隐藏、延后设置 popover 的 `hide` 请求并让主窗隐藏/最小化暂时失效；改布局同步 `../../src/settings/settings.js`。
+- `settings_window.rs`：设置 popover 创建线程分平台（Windows 后台线程；macOS 及其他非 Windows 平台经 `run_on_main_thread` 在主线程创建）；macOS 上 `monitor_from_point` 使用逻辑点（按窗口缩放换算中心坐标）；定位、高度自适应、失焦/主窗隐藏/最小化收起、主题同步；`DialogGuard` 在原生对话框期间暂停失焦隐藏、延后设置 popover 的隐藏并忽略主窗的隐藏/最小化请求；改布局同步 `../../src/settings/settings.js`。
 - `navigation.rs`：哨兵动作分发（含齿轮切换设置 popover、`zoom-in` / `zoom-out` / `zoom-reset`）、站点与顶栏导航守护、外链跳转与主题上报解析；改动作同步 `constants.rs`、`../../src/titlebar/` 与 `../../src/inject/`。
 - `injected.rs`：生成站点注入脚本（`download.js` / `zoom.js` 等，注入 `platform` 与 `zoomIn`/`zoomOut`/`zoomReset` 动作）与顶栏 `__dscBoot`（含 `lang`/`platform`）/状态更新脚本，提取 logo 路径；改契约同步 `../../src/inject/` 与 `../../src/titlebar/`。
 - `hotkey.rs`：快捷键校验（支持 `Command`/`Option` 修饰键）、注册、替换与失败回滚；改错误码同步 `commands.rs` 与 `../../src/settings/settings.js`。
@@ -24,7 +24,7 @@
 ## 配置索引
 - `../tauri.macos.conf.json`：macOS bundle `app` + `dmg`、`category`、`minimumSystemVersion` 13.2。
 - `../capabilities/default.json`：只声明 `settings` 窗口，权限为空。
-- `../Cargo.toml`：依赖 `rfd`（系统文件夹对话框，`common-controls-v6`；不注册 Tauri 插件）与 macOS 目标专用 `objc2` / `objc2-app-kit` / `objc2-foundation`（供 `window_drag.rs` 调用 AppKit）。
+- `../Cargo.toml`：依赖 `rfd`（系统文件夹对话框；不注册 Tauri 插件）与 macOS 目标专用 `objc2` / `objc2-app-kit` / `objc2-foundation`（供 `window_drag.rs` 调用 AppKit）。
 
 ## 改后验证
 - 改配置、语言、文案或托盘 → `cargo test-core`；实机检查 10 种语言切换、设置 popover 高度自适应，以及托盘置顶/最小化状态（macOS 左键菜单，Windows 左键切换）。
