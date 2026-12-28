@@ -16,11 +16,11 @@
 - `cargo check-core` / `cargo test-core`：仓库根执行的 Cargo 别名。
 - 发版：
   1. 更新 `src-tauri/Cargo.toml` 版本（同步 `Cargo.lock`），提交并推送。
-  2. Windows 本地运行 `node scripts/build.mjs bundle`；macOS 构建手动触发 CI 的 `bundle-macos`，或本地运行 `bundle` 并按需设置 Developer ID 签名与公证环境变量。
+  2. Windows 本地运行 `node scripts/build.mjs bundle`；macOS 构建用 `gh workflow run macos-bundle.yml --ref main` 触发 `macOS Bundle` workflow，或本地运行 `bundle` 并按需设置 Developer ID 签名与公证环境变量。
   3. 打 tag 并推送：`git tag vX.Y.Z && git push origin vX.Y.Z`。
   4. 创建 Release 并附上各平台产物与 SHA-256；`dist/` 中的文件名含空格（如 `DeepSeek Chat_X.Y.Z_x64-setup.exe`、`DeepSeek Chat_X.Y.Z_<arch>.dmg`），在命令中需要加引号。
 - `node scripts/build.mjs check-js`：校验 `src/` 下全部 JavaScript 语法；单文件可用 `node --check <file>`。
-- CI：push 到 `main`、PR 与手动 dispatch 在 `windows-latest` 和 `macos-latest` 跑 `check-js` 与 Rust 单测；手动 dispatch 额外运行 `bundle-macos` 并上传 `macos-dmg` artifact。
+- CI：push 到 `main` 与 PR 在 `windows-latest` 和 `macos-latest` 跑 `check-js` 与 Rust 单测（仅文档改动跳过；新推送取消同 ref 的旧运行）；macOS DMG 由独立的 `macOS Bundle` workflow 手动触发（`gh workflow run macos-bundle.yml --ref main`）并上传 `macos-dmg` artifact。
 - 文档改动后跑 skill 的 `check-markdown-links.py` 与 `check-line-endings.py`。
 
 ## 验证快照
@@ -40,6 +40,7 @@
 - 缩放不依赖 WebView 原生热键或权限；改缩放后回归自定义目标 URL 与页面重载后的保持。
 - 下载完成没有原生下载 UI，只有页面右下角提示；同名去重先检查后落盘，并发同名仍有竞争；改下载规则时复核 macOS `Finished.path=None` 的回退。
 - 原生文件夹对话框打开期间：`settings_window::DialogGuard` 暂停设置 popover 的失焦隐藏并延后其 `hide` 请求，`window::hide` / `minimize` 直接忽略；新增其他原生对话框时沿用该守卫。
+- 设置页正文与语言菜单的滚动条共用 `createOverlayScrollbar` + `.scroll-host` / `.scroll-gutter` / `.scroll-thumb`：正文用 l1 令牌、菜单用 l2 令牌，原生滚动条已隐藏；改滚动容器或菜单结构时同步 DOM、CSS 与 JS，不要重新露出原生滚动条。
 
 ## 文档地图
 - 架构说明 → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
