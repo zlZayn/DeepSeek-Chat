@@ -12,13 +12,17 @@ permissions:
 
 jobs:
   bundle-macos:
-    runs-on: macos-latest
+    # The arm64 pool is chronically congested; build a universal bundle on the
+    # separate Intel pool instead.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
+      - name: Add universal targets
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - name: Install npm dependencies
         run: npm ci
       - name: Fetch Cargo dependencies
@@ -26,7 +30,7 @@ jobs:
       - name: Build macOS bundle
         env:
           APPLE_SIGNING_IDENTITY: '-'
-        run: node scripts/build.mjs bundle
+        run: node scripts/build.mjs bundle --target universal-apple-darwin
       - name: Upload DMG
         uses: actions/upload-artifact@v4
         with:

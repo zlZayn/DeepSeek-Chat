@@ -131,7 +131,7 @@ function isCurrentInstaller(name, version) {
   }
 }
 
-function archiveBundle(platform, buildStarted) {
+function archiveBundle(platform, buildStarted, target = null) {
   const metadata = readMetadata();
   const targetDir = path.resolve(root, metadata.target_directory);
   const pkg =
@@ -141,7 +141,9 @@ function archiveBundle(platform, buildStarted) {
     throw new Error('Unable to determine package version from cargo metadata');
   }
 
-  const bundleDir = path.join(targetDir, platform.dir);
+  const bundleDir = target
+    ? path.join(targetDir, target, platform.dir)
+    : path.join(targetDir, platform.dir);
   let entries;
   try {
     entries = fs.readdirSync(bundleDir, { withFileTypes: true });
@@ -196,6 +198,7 @@ function bundle() {
   if (!platform) {
     throw new Error(`Unsupported platform for bundle: ${process.platform}`);
   }
+  const target = parseTarget(process.argv.slice(3));
   assertCargo();
   const env = {
     ...process.env,
@@ -208,8 +211,37 @@ function bundle() {
     env.APPLE_SIGNING_IDENTITY = '-';
   }
   const buildStarted = Date.now();
-  runTauri(['build', '--bundles', platform.bundles], env);
-  archiveBundle(platform, buildStarted);
+  const args = ['build', '--bundles', platform.bundles];
+  if (target) args.push('--target', target);
+  runTauri(args, env);
+  archiveBundle(platform, buildStarted, target);
+}
+
+function parseTarget(args) {
+  let target = null;
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    let value;
+    if (arg === '--target') {
+      value = args[index + 1];
+      index += 1;
+      if (!value || value.startsWith('--')) {
+        throw new Error('Missing value for --target');
+      }
+    } else if (arg.startsWith('--target=')) {
+      value = arg.slice('--target='.length);
+      if (!value) {
+        throw new Error('Missing value for --target');
+      }
+    } else {
+      continue;
+    }
+    if (target) {
+      throw new Error('Duplicate --target');
+    }
+    target = value;
+  }
+  return target;
 }
 
 const TASKS = new Map([

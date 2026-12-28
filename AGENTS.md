@@ -12,15 +12,15 @@
 
 ## 常用命令
 - `node scripts/build.mjs check|test|dev|exe|bundle|check-js`：跨平台构建入口，固定从仓库根执行并检查 cargo / Tauri CLI；`npm run check|test|dev|build|check:js` 是快捷包装（`build` = `bundle`），`npm run tauri` 仅作逃生口。
-- `bundle`：启用 LTO，按平台生成 Windows NSIS、macOS app+dmg（Linux 分支为 appimage，未适配）；产物位于 Cargo target 的 `release/bundle/nsis|macos|dmg`（设置 `CARGO_TARGET_DIR` 时以该目录为准），当前版本的安装包或 DMG 会归档到 `dist/` 并打印 SHA-256，旧产物只列出、不删除；macOS 未设 `APPLE_SIGNING_IDENTITY` 时使用 ad-hoc `-`。
+- `bundle`：启用 LTO，按平台生成 Windows NSIS、macOS app+dmg（Linux 分支为 appimage，未适配）；可选 `--target <triple>`（如 macOS 通用包 `universal-apple-darwin`）透传 Tauri CLI 并归档自 `<triple>/release/bundle/…`；产物位于 Cargo target 的 `release/bundle/nsis|macos|dmg`（设置 `CARGO_TARGET_DIR` 时以该目录为准），当前版本的安装包或 DMG 会归档到 `dist/` 并打印 SHA-256，旧产物只列出、不删除；macOS 未设 `APPLE_SIGNING_IDENTITY` 时使用 ad-hoc `-`。
 - `cargo check-core` / `cargo test-core`：仓库根执行的 Cargo 别名。
 - 发版：
   1. 更新 `src-tauri/Cargo.toml` 版本（同步 `Cargo.lock`），提交并推送。
-  2. Windows 本地运行 `node scripts/build.mjs bundle`；macOS 构建用 `gh workflow run macos-bundle.yml --ref main` 触发 `macOS Bundle` workflow，或本地运行 `bundle` 并按需设置 Developer ID 签名与公证环境变量。
+  2. Windows 本地运行 `node scripts/build.mjs bundle`；macOS 构建用 `gh workflow run macos-bundle.yml --ref main` 触发 `macOS Bundle` workflow（`macos-15-intel` runner 上以 `--target universal-apple-darwin` 构建通用包），或本地运行 `bundle` 并按需设置 Developer ID 签名与公证环境变量。
   3. 打 tag 并推送：`git tag vX.Y.Z && git push origin vX.Y.Z`。
   4. 创建 Release 并附上各平台产物与 SHA-256；`dist/` 中的文件名含空格（如 `DeepSeek Chat_X.Y.Z_x64-setup.exe`、`DeepSeek Chat_X.Y.Z_<arch>.dmg`），在命令中需要加引号。
 - `node scripts/build.mjs check-js`：校验 `src/` 下全部 JavaScript 语法；单文件可用 `node --check <file>`。
-- CI：push 到 `main` 与 PR 在 `windows-latest` 和 `macos-latest` 跑 `check-js` 与 Rust 单测（仅文档改动跳过；新推送取消同 ref 的旧运行）；macOS DMG 由独立的 `macOS Bundle` workflow 手动触发（`gh workflow run macos-bundle.yml --ref main`）并上传 `macos-dmg` artifact。
+- CI：push 到 `main` 与 PR 在 `windows-latest` 和 `macos-latest` 跑 `check-js` 与 Rust 单测（仅文档改动跳过；新推送取消同 ref 的旧运行）；macOS DMG 由独立的 `macOS Bundle` workflow 手动触发（`gh workflow run macos-bundle.yml --ref main`；`macos-15-intel` 上构建 universal 包）并上传 `macos-dmg` artifact。
 - 文档改动后跑 skill 的 `check-markdown-links.py` 与 `check-line-endings.py`。
 
 ## 验证快照
