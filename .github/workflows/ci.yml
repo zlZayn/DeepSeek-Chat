@@ -3,8 +3,19 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.agents/**'
+      - 'docs/**'
   pull_request:
-  workflow_dispatch:
+    paths-ignore:
+      - '**.md'
+      - '.agents/**'
+      - 'docs/**'
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -28,27 +39,3 @@ jobs:
         run: cargo fetch --locked --config net.offline=false --manifest-path src-tauri/Cargo.toml
       - name: Rust unit tests
         run: cargo test --locked --lib --manifest-path src-tauri/Cargo.toml
-
-  bundle-macos:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Install npm dependencies
-        run: npm ci
-      - name: Fetch Cargo dependencies
-        run: cargo fetch --locked --config net.offline=false --manifest-path src-tauri/Cargo.toml
-      - name: Build macOS bundle
-        env:
-          APPLE_SIGNING_IDENTITY: '-'
-        run: node scripts/build.mjs bundle
-      - name: Upload DMG
-        uses: actions/upload-artifact@v4
-        with:
-          name: macos-dmg
-          path: dist/*.dmg
-          if-no-files-found: error
