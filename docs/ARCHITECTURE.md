@@ -21,7 +21,7 @@
 - Rust 通过 `window.__dscBoot` 向顶栏下发标题、语言、平台、动作前缀、动作名、logo 路径、文案与状态（置顶、最大化、深浅色、配色 token）。
 - 站点收到 `platform`、动作前缀与 `openExternal` / `theme` / `zoomIn` / `zoomOut` / `zoomReset` 动作名。
 - 顶栏与站点动作都触发 `/__dsc_action__/<name>` 哨兵导航，由各自的 `on_navigation` 拦截执行；动作名见 `constants::action`。哨兵导航不进入网络；顶栏挂载后经 `shell-ready` 触发一次状态同步；唯一例外是 macOS 顶栏拖拽的应用命令。
-- 设置页是本地页面，通过 IPC 命令读写配置、调整尺寸与收起自身；主窗口动作只经哨兵分发。
+- 设置页是本地页面，通过 IPC 命令读写配置、调整尺寸与收起自身；主窗口动作只经哨兵分发。`pick_download_dir` 经 `rfd::AsyncFileDialog` 打开系统文件夹对话框（不注册 Tauri 插件，避免注入脚本覆盖页面 `alert` / `confirm`），弹窗期间由 `DialogGuard` 暂停失焦隐藏。
 - `window.__dscShell.update` 向顶栏同步置顶、最大化、文案、语言、深浅色与配色 token。
 - 界面语言支持 10 种：`zh` / `en` / `ja` / `ko` / `es` / `fr` / `de` / `ru` / `pt` / `it`；默认取系统 locale 的主语言，不支持时回退 `en`。
 - `SettingsDto` 下发 `htmlLang`（`zh-CN`、`pt-BR`，其余为语言代码）与 `platform`；设置页用 `htmlLang` 设置 `documentElement.lang`，按 `platform` 切换快捷键录制/显示（macOS：Command/Option 与 ⌘⌃⌥⇧）。语言选择为自绘下拉，选项使用各语言原生名称，在设置 popover 内不触发失焦隐藏。
@@ -35,7 +35,7 @@
 - 站点导航只放行配置域名的同根域，以及 `about` / `blob` / `data`；顶栏导航只放行本地页面与哨兵动作。
 - 外链、新窗口、`mailto` / `tel` 交系统默认浏览器。
 - 登录态、文件上传由站点 WebView 原生能力承担；页面缩放不授予站点权限，也不启用原生缩放热键。
-- 下载经 Tauri `on_download` 接管。`Requested` 阶段优先使用可用的 `Settings.download_dir`（否则目标路径所在目录），改写文件名，记录 URL→目标路径，并给同名文件加 ` (n)`；未配置或目录不可用时保留 WebView2 / WKWebView 默认下载位置（系统 Downloads）。
+- 下载经 Tauri `on_download` 接管。`Requested` 阶段优先使用可用的 `Settings.download_dir`（设置页文本输入或系统文件夹对话框选择；否则目标路径所在目录），改写文件名，记录 URL→目标路径，并给同名文件加 ` (n)`；未配置或目录不可用时保留 WebView2 / WKWebView 默认下载位置（系统 Downloads）。
 - `Finished` 阶段优先使用系统回传路径，macOS 未回传（`path=None`）时回退记录路径。完成或失败时，Rust 通过 `window.__dscDownloadNotice` 在站点页面右下角显示自动消失的提示，文案来自 `i18n.rs` 的 `download_done` / `download_failed`；不显示 WebView2 / WKWebView 原生下载 UI。
 - 界面文案单一来源为 `src-tauri/src/i18n.rs`；设置页 HTML 仅作启动首帧中文回退。
 - Capability 仅声明 `settings` 窗口且权限为空；站点不授予 Tauri 权限。macOS 拖拽使用应用命令 `start_window_drag`，不增加 core 权限；Tauri 对非本地来源强制 ACL，远程站点无法调用应用命令。
@@ -46,4 +46,5 @@
 - 置顶状态同步到顶栏与托盘；主窗最小化时托盘显示打开窗口项；托盘左键在 macOS 打开菜单，在 Windows 切换主窗显隐。
 - 深浅色以目标网站为唯一来源，外壳不提供独立主题开关；站点未上报前顶栏跟随系统偏好。
 - 设置 popover 创建线程分平台：Windows 用后台线程（避免回调主线程创建 webview 死锁），macOS 及其他非 Windows 平台经 `run_on_main_thread` 在主线程创建；macOS 的 `monitor_from_point` 使用逻辑点（按窗口缩放换算），窗口尺寸与位置用物理像素。
+- 原生文件夹对话框打开期间设置 popover 保持可见并延后其隐藏请求，主窗隐藏与最小化请求直接忽略；对话框关闭后再处理积压的隐藏。
 - 多 webview 依赖 tauri 的 `unstable` 特性，升级 Tauri 时须复核 child webview API 与布局。

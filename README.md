@@ -11,7 +11,7 @@ A quiet, native-feeling desktop window for [DeepSeek Chat](https://chat.deepseek
 - **Optional global shortcut** — record your own in Settings; none is bound by default. macOS records Command/Option and displays ⌘⌃⌥⇧; Windows records Ctrl/Alt
 - **Multilingual interface** — Chinese, English, Japanese, Korean, Spanish, French, German, Russian, Portuguese, and Italian; follows your system language by default and can be changed in Settings
 - **Native web behavior** — login, uploads, and zoom (`Cmd/Ctrl` + `+` / `-` / `0`, `Ctrl` + wheel, or a trackpad pinch) work as in a browser; external links open in your default browser
-- **Configurable downloads** — files are saved to your Downloads folder by default, or to a folder chosen in Settings; duplicate names get a numeric suffix, and an in-page notice reports when a download finishes or fails
+- **Configurable downloads** — files are saved to your Downloads folder by default, or to a folder chosen in Settings (with a system folder picker); duplicate names get a numeric suffix, and an in-page notice reports when a download finishes or fails
 
 On macOS, drag the custom title bar like a native window. The menu bar provides standard editing commands (`Cmd+C`/`V`/`X`/`A`), `Cmd+Q` to quit, `Cmd+,` for Settings, and `Cmd+W` to hide the window to the tray; clicking the Dock icon reopens it.
 

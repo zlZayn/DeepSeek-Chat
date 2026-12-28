@@ -8,4 +8,5 @@
 - 主窗口状态变更必须调用 `window::sync_shell_state`；涉及置顶、显隐或最小化的变更还要调用 `tray::refresh`；切换语言时同步重建 macOS 菜单。
 - 创建 webview 按平台处理线程：Windows 设置 popover 走后台线程，macOS 及其他非 Windows 平台经 `run_on_main_thread` 在主线程创建；主窗子 webview 仅在 setup 创建；新增窗口沿用 `settings_window.rs` 的平台分支。
 - macOS 录制快捷键时必须调用 `set_shortcut_recording` 临时移除原生菜单，并在结束后恢复；快捷键文案与修饰键提示需按平台区分（macOS 支持 Command/Option）。
+- 原生文件对话框必须经 `settings_window::DialogGuard` 获取会话：它防止并发弹窗、暂停设置 popover 的失焦隐藏、忽略主窗隐藏/最小化，并在结束后补执行期间积压的隐藏请求。
 - 本目录改动后在仓库根跑 `node scripts/build.mjs check` 与 `node scripts/build.mjs test`（或 `cargo test-core`）回归。
