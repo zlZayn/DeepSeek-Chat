@@ -172,8 +172,10 @@ mod tests {
             let parsed: Settings =
                 serde_json::from_str(&format!(r#"{{"language":"{raw}"}}"#)).unwrap();
             assert_eq!(parsed.language, expected);
-            let mut settings = Settings::default();
-            settings.language = expected;
+            let settings = Settings {
+                language: expected,
+                ..Settings::default()
+            };
             let saved = serde_json::to_string(&settings).unwrap();
             assert!(saved.contains(&format!(r#""language":"{raw}""#)));
             let reloaded: Settings = serde_json::from_str(&saved).unwrap();

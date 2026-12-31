@@ -20,11 +20,11 @@
   3. 打 tag 并推送：`git tag vX.Y.Z && git push origin vX.Y.Z`。
   4. 创建 Release 并附上各平台产物与 SHA-256；`dist/` 中的文件名含空格（如 `DeepSeek Chat_X.Y.Z_x64-setup.exe`、`DeepSeek Chat_X.Y.Z_<arch>.dmg`），在命令中需要加引号。
 - `node scripts/build.mjs check-js`：校验 `src/` 下全部 JavaScript 语法；单文件可用 `node --check <file>`。
-- CI：push 到 `main` 与 PR 在 `windows-latest` 和 `macos-latest` 跑 `check-js` 与 Rust 单测（仅文档改动跳过；新推送取消同 ref 的旧运行）；macOS DMG 由独立的 `macOS Bundle` workflow 手动触发（`gh workflow run macos-bundle.yml --ref main`；`macos-15-intel` 上构建 universal 包）并上传 `macos-dmg` artifact。
+- CI：push 到 `main` 与 PR 在 `windows-latest` 和 `macos-latest` 跑 `check-js`、`cargo fmt --check`、`cargo clippy --all-targets -D warnings` 与完整 `cargo test`（仅文档改动跳过；新推送取消同 ref 的旧运行）；macOS DMG 由独立的 `macOS Bundle` workflow 手动触发（`gh workflow run macos-bundle.yml --ref main`；`macos-15-intel` 上构建 universal 包）并上传 `macos-dmg` artifact。
 - 文档改动后跑 skill 的 `check-markdown-links.py` 与 `check-line-endings.py`。
 
 ## 验证快照
-- Rust 单元测试 42 项通过；脚本语法检查通过。
+- Rust 格式检查、Clippy 与 42 项单元测试通过；脚本语法检查通过。
 
 ## 待办
 - [ ] 实机回归（Windows）：双 webview、设置 popover 居中/工作区收缩、下载（右下角提示/回退/同名去重/文件夹选择）、托盘置顶与最小化状态、语言菜单与滚动条、主窗空闲回收后托盘/快捷键重建。
