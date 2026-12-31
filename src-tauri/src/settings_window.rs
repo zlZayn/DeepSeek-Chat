@@ -12,16 +12,46 @@ use crate::constants::{
 };
 use crate::window;
 
-// Popover lifecycle: WANTED is the visible intent, OPENING guards creation,
-// RETRY remembers an open request that arrived while creation was running,
+// Popover lifecycle: WANTED is the visible intent, OPEN_GATE serializes the
+// creation handshake and remembers a retry requested while creation is running,
 // PRESENTED marks the popover as shown (is_open), and REVEAL_GENERATION
 // cancels pending blur timers and reveal fallbacks. Closing destroys the
 // window and its webview so nothing stays resident; the next open builds a
 // fresh one. DIALOG_ACTIVE/PENDING_HIDE defer hiding while a native dialog is
 // open; BLUR_HIDDEN briefly suppresses a gear click that raced with blur-hide;
 // CONTENT_HEIGHT is the last CSS height reported by the page.
-static OPENING: AtomicBool = AtomicBool::new(false);
-static RETRY: AtomicBool = AtomicBool::new(false);
+#[derive(Debug, Default, PartialEq, Eq)]
+struct OpenGate {
+    opening: bool,
+    retry: bool,
+}
+
+impl OpenGate {
+    fn arrive(&mut self) -> bool {
+        if self.opening {
+            self.retry = true;
+            false
+        } else {
+            self.opening = true;
+            true
+        }
+    }
+
+    fn complete(&mut self, allow_retry: bool) -> bool {
+        self.opening = false;
+        if std::mem::take(&mut self.retry) && allow_retry {
+            self.opening = true;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+static OPEN_GATE: Mutex<OpenGate> = Mutex::new(OpenGate {
+    opening: false,
+    retry: false,
+});
 static PRESENTED: AtomicBool = AtomicBool::new(false);
 static WANTED: AtomicBool = AtomicBool::new(false);
 static REVEAL_GENERATION: AtomicU64 = AtomicU64::new(0);
@@ -141,23 +171,26 @@ fn set_intent() {
     REVEAL_GENERATION.fetch_add(1, Ordering::SeqCst);
 }
 
+fn open_gate() -> std::sync::MutexGuard<'static, OpenGate> {
+    OPEN_GATE.lock().unwrap_or_else(|err| err.into_inner())
+}
+
 fn request_create(app: &AppHandle) {
-    if OPENING.swap(true, Ordering::SeqCst) {
-        // Remember the request so the finishing creation can honor it.
-        RETRY.store(true, Ordering::SeqCst);
+    if !open_gate().arrive() {
         return;
     }
     if !WANTED.load(Ordering::SeqCst) {
         finish_opening(app);
         return;
     }
+    spawn_create_worker(app);
+}
+
+fn spawn_create_worker(app: &AppHandle) {
     let handle = app.clone();
     std::thread::spawn(move || {
         if !window::wait_until_visible(&handle, POPOVER_MAIN_WAIT_MS) {
             eprintln!("failed to open settings window: main window unavailable");
-            if !RETRY.load(Ordering::SeqCst) {
-                dismiss();
-            }
             finish_opening(&handle);
             return;
         }
@@ -172,9 +205,6 @@ fn request_create(app: &AppHandle) {
             let target = handle.clone();
             if let Err(err) = handle.run_on_main_thread(move || create_if_wanted(&target)) {
                 eprintln!("failed to schedule settings window creation: {err}");
-                if !RETRY.load(Ordering::SeqCst) {
-                    dismiss();
-                }
                 finish_opening(&handle);
             }
         }
@@ -188,9 +218,6 @@ fn create_if_wanted(handle: &AppHandle) {
                 if handle.get_window(SETTINGS_WINDOW).is_none() {
                     // The main window was unavailable, so nothing was built.
                     eprintln!("failed to open settings window: main window unavailable");
-                    if !RETRY.load(Ordering::SeqCst) {
-                        dismiss();
-                    }
                 } else if WANTED.load(Ordering::SeqCst) {
                     spawn_reveal_fallback(handle.clone(), REVEAL_GENERATION.load(Ordering::SeqCst));
                 } else {
@@ -201,9 +228,6 @@ fn create_if_wanted(handle: &AppHandle) {
             Err(err) => {
                 eprintln!("failed to open settings window: {err}");
                 destroy(handle);
-                if !RETRY.load(Ordering::SeqCst) {
-                    dismiss();
-                }
             }
         }
     }
@@ -211,12 +235,14 @@ fn create_if_wanted(handle: &AppHandle) {
 }
 
 fn finish_opening(app: &AppHandle) {
-    OPENING.store(false, Ordering::SeqCst);
-    if RETRY.swap(false, Ordering::SeqCst)
-        && WANTED.load(Ordering::SeqCst)
-        && app.get_window(SETTINGS_WINDOW).is_none()
-    {
-        request_create(app);
+    let spawn = {
+        let mut gate = open_gate();
+        let allow_retry =
+            WANTED.load(Ordering::SeqCst) && app.get_window(SETTINGS_WINDOW).is_none();
+        gate.complete(allow_retry)
+    };
+    if spawn {
+        spawn_create_worker(app);
     }
 }
 
@@ -707,5 +733,38 @@ mod tests {
     #[test]
     fn missing_window_creates_popover() {
         assert_eq!(open_action(false, false, false, false), OpenAction::Create);
+    }
+
+    #[test]
+    fn open_gate_retries_once_after_current_open() {
+        let mut gate = OpenGate::default();
+        assert!(gate.arrive());
+        assert!(!gate.arrive());
+        assert!(gate.complete(true));
+        assert!(gate.opening);
+        assert!(!gate.complete(true));
+        assert!(!gate.opening);
+    }
+
+    #[test]
+    fn open_gate_reopens_after_an_unretried_completion() {
+        let mut gate = OpenGate::default();
+        assert!(gate.arrive());
+        assert!(!gate.complete(false));
+        assert!(!gate.opening);
+        assert!(gate.arrive());
+        assert!(gate.opening);
+    }
+
+    #[test]
+    fn open_gate_consumes_retry_when_retry_is_not_allowed() {
+        let mut gate = OpenGate::default();
+        assert!(gate.arrive());
+        assert!(!gate.arrive());
+        assert!(!gate.complete(false));
+        assert!(!gate.opening);
+        assert!(!gate.retry);
+        assert!(gate.arrive());
+        assert!(gate.opening);
     }
 }
