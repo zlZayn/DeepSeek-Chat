@@ -2,6 +2,7 @@ mod commands;
 mod constants;
 mod diag;
 mod downloads;
+mod file_icon;
 mod geometry;
 mod hotkey;
 mod i18n;
@@ -56,6 +57,8 @@ pub fn run() {
             commands::hide_settings,
             commands::reset_settings,
             commands::set_shortcut_recording,
+            commands::resize_download_overlay,
+            commands::download_overlay_ready,
             window_drag::start_window_drag,
         ])
         .on_menu_event(|app, event| {

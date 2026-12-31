@@ -61,6 +61,7 @@
   );
   if (!state.tokens || typeof state.tokens !== 'object') state.tokens = {};
   let lang = typeof boot.lang === 'string' ? boot.lang : '';
+  let downloadDir = typeof boot.downloadDir === 'string' ? boot.downloadDir : '';
 
   let prefersDark = false;
   let bar = null;
@@ -173,6 +174,13 @@
     controls.pin.classList.toggle('dsc-active', Boolean(state.pinned));
     controls.pin.replaceChildren(svgIcon(state.pinned ? 'pinFill' : 'pin'));
     setLabel(controls.pin, state.pinned ? LABELS.pinOn : LABELS.pinOff);
+    if (controls.downloads) {
+      const label = LABELS.downloadDir || '';
+      controls.downloads.title = downloadDir || label;
+      const aria = downloadDir ? (label ? `${label}：${downloadDir}` : downloadDir) : label;
+      if (aria) controls.downloads.setAttribute('aria-label', aria);
+      else controls.downloads.removeAttribute('aria-label');
+    }
     setLabel(controls.settings, LABELS.settings);
     setLabel(controls.minimize, LABELS.minimize);
     setLabel(controls.close, LABELS.close);
@@ -212,6 +220,7 @@
     brand.appendChild(title);
 
     controls = {
+      downloads: makeButton('dsc-downloads', 'folder', 'openDownloadFolder'),
       pin: makeButton('dsc-pin', 'pin', 'togglePin'),
       settings: makeButton('dsc-settings', 'settings', 'openSettings'),
       minimize: makeButton('dsc-minimize', 'minimize', 'minimize'),
@@ -224,13 +233,14 @@
       const traffic = document.createElement('div');
       traffic.id = '__dsc_traffic';
       traffic.append(controls.close, controls.minimize, controls.maximize);
-      actions.append(controls.pin, controls.settings);
+      actions.append(controls.downloads, controls.pin, controls.settings);
       bar.classList.add('dsc-mac');
       bar.replaceChildren(traffic, brand, actions);
     } else {
       const separator = document.createElement('span');
       separator.id = '__dsc_sep';
       actions.append(
+        controls.downloads,
         controls.pin,
         controls.settings,
         separator,
@@ -250,6 +260,7 @@
       if (!next) return;
       if (next.labels) Object.assign(LABELS, next.labels);
       if (typeof next.lang === 'string' && next.lang) lang = next.lang;
+      if (typeof next.downloadDir === 'string') downloadDir = next.downloadDir;
       for (const key of ['pinned', 'maximized', 'dark']) {
         if (key in next) state[key] = next[key];
       }

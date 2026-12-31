@@ -532,9 +532,16 @@ struct LanguagePack {
     native_name: &'static str,
     labels: &'static Labels,
     file_fallback: &'static str,
+    download_started_with_folder: &'static str,
+    download_started_without_folder: &'static str,
     download_done_with_folder: &'static str,
     download_done_without_folder: &'static str,
     download_failed: &'static str,
+    download_status_downloading: &'static str,
+    download_status_done: &'static str,
+    download_status_failed: &'static str,
+    open_file: &'static str,
+    downloads_region: &'static str,
 }
 
 fn pack(language: Language) -> LanguagePack {
@@ -543,97 +550,181 @@ fn pack(language: Language) -> LanguagePack {
             native_name: "简体中文",
             labels: &ZH,
             file_fallback: "文件",
+            download_started_with_folder: "正在下载 {name} 到 {folder}",
+            download_started_without_folder: "正在下载 {name}",
             download_done_with_folder: "已下载 {name} 到 {folder}",
             download_done_without_folder: "已下载 {name}",
             download_failed: "下载失败：{name}",
+            download_status_downloading: "下载中",
+            download_status_done: "已下载",
+            download_status_failed: "下载失败",
+            open_file: "打开文件",
+            downloads_region: "下载",
         },
         Language::ZhTw => LanguagePack {
             native_name: "繁體中文（中國台灣）",
             labels: &ZH_TW,
             file_fallback: "檔案",
+            download_started_with_folder: "正在下載 {name} 至 {folder}",
+            download_started_without_folder: "正在下載 {name}",
             download_done_with_folder: "已下載 {name} 至 {folder}",
             download_done_without_folder: "已下載 {name}",
             download_failed: "下載失敗：{name}",
+            download_status_downloading: "下載中",
+            download_status_done: "已下載",
+            download_status_failed: "下載失敗",
+            open_file: "開啟檔案",
+            downloads_region: "下載",
         },
         Language::ZhHk => LanguagePack {
             native_name: "繁體中文（中國香港）",
             labels: &ZH_HK,
             file_fallback: "檔案",
+            download_started_with_folder: "正在下載 {name} 至 {folder}",
+            download_started_without_folder: "正在下載 {name}",
             download_done_with_folder: "已下載 {name} 至 {folder}",
             download_done_without_folder: "已下載 {name}",
             download_failed: "下載失敗：{name}",
+            download_status_downloading: "下載中",
+            download_status_done: "已下載",
+            download_status_failed: "下載失敗",
+            open_file: "開啟檔案",
+            downloads_region: "下載",
         },
         Language::En => LanguagePack {
             native_name: "English",
             labels: &EN,
             file_fallback: "file",
+            download_started_with_folder: "Downloading {name} to {folder}",
+            download_started_without_folder: "Downloading {name}",
             download_done_with_folder: "Downloaded {name} to {folder}",
             download_done_without_folder: "Downloaded {name}",
             download_failed: "Download failed: {name}",
+            download_status_downloading: "Downloading",
+            download_status_done: "Downloaded",
+            download_status_failed: "Download failed",
+            open_file: "Open file",
+            downloads_region: "Downloads",
         },
         Language::Es => LanguagePack {
             native_name: "Español",
             labels: &ES,
             file_fallback: "archivo",
+            download_started_with_folder: "Descargando {name} en {folder}",
+            download_started_without_folder: "Descargando {name}",
             download_done_with_folder: "Descarga completada: {name} en {folder}",
             download_done_without_folder: "Descarga completada: {name}",
             download_failed: "Error al descargar: {name}",
+            download_status_downloading: "Descargando",
+            download_status_done: "Descargado",
+            download_status_failed: "Error de descarga",
+            open_file: "Abrir archivo",
+            downloads_region: "Descargas",
         },
         Language::Ja => LanguagePack {
             native_name: "日本語",
             labels: &JA,
             file_fallback: "ファイル",
+            download_started_with_folder: "{name}を{folder}にダウンロード中",
+            download_started_without_folder: "{name}をダウンロード中",
             download_done_with_folder: "{name}を{folder}にダウンロードしました",
             download_done_without_folder: "{name}をダウンロードしました",
             download_failed: "{name}のダウンロードに失敗しました",
+            download_status_downloading: "ダウンロード中",
+            download_status_done: "ダウンロード済み",
+            download_status_failed: "ダウンロード失敗",
+            open_file: "ファイルを開く",
+            downloads_region: "ダウンロード",
         },
         Language::Ko => LanguagePack {
             native_name: "한국어",
             labels: &KO,
             file_fallback: "파일",
+            download_started_with_folder: "{folder}에 {name} 다운로드 중",
+            download_started_without_folder: "{name} 다운로드 중",
             download_done_with_folder: "{folder}에 {name} 다운로드 완료",
             download_done_without_folder: "{name} 다운로드 완료",
             download_failed: "다운로드 실패: {name}",
+            download_status_downloading: "다운로드 중",
+            download_status_done: "다운로드 완료",
+            download_status_failed: "다운로드 실패",
+            open_file: "파일 열기",
+            downloads_region: "다운로드",
         },
         Language::Fr => LanguagePack {
             native_name: "Français",
             labels: &FR,
             file_fallback: "fichier",
+            download_started_with_folder: "Téléchargement en cours\u{a0}: {name} dans {folder}",
+            download_started_without_folder: "Téléchargement en cours\u{a0}: {name}",
             download_done_with_folder: "Téléchargement terminé\u{a0}: {name} dans {folder}",
             download_done_without_folder: "Téléchargement terminé\u{a0}: {name}",
             download_failed: "Échec du téléchargement\u{a0}: {name}",
+            download_status_downloading: "Téléchargement",
+            download_status_done: "Téléchargé",
+            download_status_failed: "Échec du téléchargement",
+            open_file: "Ouvrir le fichier",
+            downloads_region: "Téléchargements",
         },
         Language::De => LanguagePack {
             native_name: "Deutsch",
             labels: &DE,
             file_fallback: "Datei",
+            download_started_with_folder: "„{name}“ wird nach {folder} heruntergeladen",
+            download_started_without_folder: "„{name}“ wird heruntergeladen",
             download_done_with_folder: "„{name}“ wurde nach {folder} heruntergeladen",
             download_done_without_folder: "„{name}“ wurde heruntergeladen",
             download_failed: "Download von „{name}“ fehlgeschlagen",
+            download_status_downloading: "Wird geladen",
+            download_status_done: "Heruntergeladen",
+            download_status_failed: "Fehlgeschlagen",
+            open_file: "Datei öffnen",
+            downloads_region: "Downloads",
         },
         Language::Ru => LanguagePack {
             native_name: "Русский",
             labels: &RU,
             file_fallback: "файл",
+            download_started_with_folder: "Загрузка: {name} в {folder}",
+            download_started_without_folder: "Загрузка: {name}",
             download_done_with_folder: "Загружено: {name} в {folder}",
             download_done_without_folder: "Загружено: {name}",
             download_failed: "Не удалось загрузить: {name}",
+            download_status_downloading: "Загрузка",
+            download_status_done: "Загружено",
+            download_status_failed: "Ошибка загрузки",
+            open_file: "Открыть файл",
+            downloads_region: "Загрузки",
         },
         Language::Pt => LanguagePack {
             native_name: "Português",
             labels: &PT,
             file_fallback: "arquivo",
+            download_started_with_folder: "Baixando {name} em {folder}",
+            download_started_without_folder: "Baixando {name}",
             download_done_with_folder: "Download concluído: {name} em {folder}",
             download_done_without_folder: "Download concluído: {name}",
             download_failed: "Falha no download: {name}",
+            download_status_downloading: "Baixando",
+            download_status_done: "Concluído",
+            download_status_failed: "Falha no download",
+            open_file: "Abrir arquivo",
+            downloads_region: "Downloads",
         },
         Language::It => LanguagePack {
             native_name: "Italiano",
             labels: &IT,
             file_fallback: "file",
+            download_started_with_folder: "Download di {name} in {folder}",
+            download_started_without_folder: "Download di {name}",
             download_done_with_folder: "Download completato: {name} in {folder}",
             download_done_without_folder: "Download completato: {name}",
             download_failed: "Download non riuscito: {name}",
+            download_status_downloading: "Download in corso",
+            download_status_done: "Completato",
+            download_status_failed: "Download non riuscito",
+            open_file: "Apri file",
+            downloads_region: "Download",
         },
     }
 }
@@ -644,6 +735,21 @@ pub fn labels(language: Language) -> &'static Labels {
 
 pub fn native_name(language: Language) -> &'static str {
     pack(language).native_name
+}
+
+pub fn download_started(language: Language, name: &str, folder: &str) -> String {
+    let pack = pack(language);
+    let name = if name.is_empty() {
+        pack.file_fallback
+    } else {
+        name
+    };
+    let template = if folder.is_empty() {
+        pack.download_started_without_folder
+    } else {
+        pack.download_started_with_folder
+    };
+    fill_template(template, name, folder)
 }
 
 pub fn download_done(language: Language, name: &str, folder: &str) -> String {
@@ -669,6 +775,26 @@ pub fn download_failed(language: Language, name: &str) -> String {
         name
     };
     fill_template(pack.download_failed, name, "")
+}
+
+#[derive(Clone, Copy)]
+pub struct DownloadLabels {
+    pub downloading: &'static str,
+    pub done: &'static str,
+    pub failed: &'static str,
+    pub open_file: &'static str,
+    pub region: &'static str,
+}
+
+pub fn download_labels(language: Language) -> DownloadLabels {
+    let pack = pack(language);
+    DownloadLabels {
+        downloading: pack.download_status_downloading,
+        done: pack.download_status_done,
+        failed: pack.download_status_failed,
+        open_file: pack.open_file,
+        region: pack.downloads_region,
+    }
 }
 
 fn fill_template(template: &str, name: &str, folder: &str) -> String {
@@ -701,6 +827,15 @@ mod tests {
 
     #[test]
     fn download_notices_cover_edges() {
+        assert_eq!(
+            download_started(Language::Zh, "a.pdf", "C:\\dir"),
+            "正在下载 a.pdf 到 C:\\dir"
+        );
+        assert_eq!(
+            download_started(Language::En, "a.pdf", ""),
+            "Downloading a.pdf"
+        );
+        assert_eq!(download_started(Language::En, "", ""), "Downloading file");
         assert_eq!(
             download_done(Language::Zh, "a.pdf", "C:\\dir"),
             "已下载 a.pdf 到 C:\\dir"
@@ -743,6 +878,27 @@ mod tests {
                 !done.contains("{name}") && !done.contains("{folder}"),
                 "{language:?}"
             );
+            let started = download_started(language, "a.pdf", "C:\\dir");
+            assert!(
+                started.contains("a.pdf") && started.contains("C:\\dir"),
+                "{language:?}"
+            );
+            let started = download_started(language, "", "");
+            assert!(!started.is_empty(), "{language:?}");
+            assert!(
+                !started.contains("{name}") && !started.contains("{folder}"),
+                "{language:?}"
+            );
+            let copy = download_labels(language);
+            for text in [
+                copy.downloading,
+                copy.done,
+                copy.failed,
+                copy.open_file,
+                copy.region,
+            ] {
+                assert!(!text.trim().is_empty(), "{language:?}");
+            }
             let failed = download_failed(language, "a.pdf");
             assert!(failed.contains("a.pdf"), "{language:?}");
             let failed = download_failed(language, "");

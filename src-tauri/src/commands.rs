@@ -199,7 +199,31 @@ pub async fn set_download_dir(
         None => None,
     };
     state.update(|settings| settings.download_dir = value)?;
+    window::sync_shell_state(&app);
     Ok(dto(&app, &state))
+}
+
+#[tauri::command]
+pub fn resize_download_overlay(
+    webview: tauri::Webview,
+    app: AppHandle,
+    height: f64,
+    dpr: f64,
+) -> Result<(), String> {
+    if webview.label() != crate::constants::DOWNLOADS_WEBVIEW {
+        return Err("unauthorized".into());
+    }
+    crate::downloads::resize_overlay(&app, height, dpr);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn download_overlay_ready(webview: tauri::Webview, app: AppHandle) -> Result<(), String> {
+    if webview.label() != crate::constants::DOWNLOADS_WEBVIEW {
+        return Err("unauthorized".into());
+    }
+    crate::downloads::overlay_ready(&app);
+    Ok(())
 }
 
 #[tauri::command]
