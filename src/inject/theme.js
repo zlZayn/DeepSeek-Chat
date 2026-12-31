@@ -5,7 +5,7 @@
   if (!actions.theme) return;
 
   const base = window.location.origin + boot.actionBase + actions.theme;
-  const TOKEN_VARS = {
+  const SITE_THEME_VARS = {
     bg: '--dsw-alias-bg-base',
     fg: '--dsw-alias-label-primary',
     icon: '--dsw-alias-label-secondary',
@@ -32,19 +32,19 @@
 
   function readTokens(body) {
     const style = window.getComputedStyle(body);
-    let bg = readVar(style, TOKEN_VARS.bg);
+    let bg = readVar(style, SITE_THEME_VARS.bg);
     if (!bg) {
       const color = (style.backgroundColor || '').trim();
       if (color && color !== 'transparent' && color !== 'rgba(0, 0, 0, 0)') bg = color;
     }
     return {
       bg,
-      fg: readVar(style, TOKEN_VARS.fg),
-      icon: readVar(style, TOKEN_VARS.icon),
-      border: readVar(style, TOKEN_VARS.border),
-      hover: readVar(style, TOKEN_VARS.hover),
-      accent: readVar(style, TOKEN_VARS.accent),
-      brand: readVar(style, TOKEN_VARS.brand),
+      fg: readVar(style, SITE_THEME_VARS.fg),
+      icon: readVar(style, SITE_THEME_VARS.icon),
+      border: readVar(style, SITE_THEME_VARS.border),
+      hover: readVar(style, SITE_THEME_VARS.hover),
+      accent: readVar(style, SITE_THEME_VARS.accent),
+      brand: readVar(style, SITE_THEME_VARS.brand),
     };
   }
 

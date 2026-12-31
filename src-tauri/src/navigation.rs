@@ -80,12 +80,10 @@ fn parse_theme(url: &Url) -> (bool, ThemeTokens) {
     let mut dark = false;
     let mut map = serde_json::Map::new();
     for (key, value) in url.query_pairs() {
-        match key.as_ref() {
-            "mode" => dark = value == "dark",
-            "bg" | "fg" | "icon" | "border" | "hover" | "accent" | "brand" => {
-                map.insert(key.into_owned(), Value::String(value.into_owned()));
-            }
-            _ => {}
+        if key == "mode" {
+            dark = value == "dark";
+        } else {
+            map.insert(key.into_owned(), Value::String(value.into_owned()));
         }
     }
     let tokens = serde_json::from_value(Value::Object(map)).unwrap_or_default();

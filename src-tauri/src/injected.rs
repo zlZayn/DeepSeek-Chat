@@ -233,11 +233,11 @@ mod tests {
             .nth(1)
             .and_then(|rest| rest.split("function report()").next())
             .expect("readTokens block");
-        assert!(read_tokens.contains("readVar(style, TOKEN_VARS.bg)"));
+        assert!(read_tokens.contains("readVar(style, SITE_THEME_VARS.bg)"));
         assert!(read_tokens.lines().any(|line| line.trim() == "bg,"));
         for key in ["fg", "icon", "border", "hover", "accent", "brand"] {
             assert!(
-                read_tokens.contains(&format!("{key}: readVar(style, TOKEN_VARS.{key})")),
+                read_tokens.contains(&format!("{key}: readVar(style, SITE_THEME_VARS.{key})")),
                 "theme.js readTokens: {key}"
             );
         }
