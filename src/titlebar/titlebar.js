@@ -55,16 +55,6 @@
 
   const ICONS = Object.assign({}, window.__dscIcons || {}, CUSTOM_ICONS);
 
-  const TOKEN_VARS = {
-    bg: '--dsc-bg',
-    fg: '--dsc-fg',
-    icon: '--dsc-icon',
-    border: '--dsc-border',
-    hover: '--dsc-hover',
-    accent: '--dsc-accent',
-    brand: '--dsc-brand',
-  };
-
   const state = Object.assign(
     { pinned: false, maximized: false, dark: null, tokens: {} },
     boot.state || {},
@@ -75,6 +65,7 @@
   let prefersDark = false;
   let bar = null;
   let controls = null;
+  let appliedTokenVars = new Set();
 
   try {
     prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -151,11 +142,24 @@
 
   function applyTokens() {
     const tokens = state.tokens || {};
-    for (const [key, cssVar] of Object.entries(TOKEN_VARS)) {
-      const raw = tokens[key];
+    const previous = appliedTokenVars;
+    appliedTokenVars = new Set();
+    for (const [key, raw] of Object.entries(tokens)) {
+      const cssVar = `--dsc-${key}`;
       const value = typeof raw === 'string' ? raw.trim() : '';
-      if (value) bar.style.setProperty(cssVar, value);
-      else bar.style.removeProperty(cssVar);
+      const isColor =
+        typeof CSS !== 'undefined' &&
+        typeof CSS.supports === 'function' &&
+        CSS.supports('color', value);
+      if (value && isColor) {
+        bar.style.setProperty(cssVar, value);
+        appliedTokenVars.add(cssVar);
+      } else {
+        bar.style.removeProperty(cssVar);
+      }
+    }
+    for (const cssVar of previous) {
+      if (!appliedTokenVars.has(cssVar)) bar.style.removeProperty(cssVar);
     }
   }
 
