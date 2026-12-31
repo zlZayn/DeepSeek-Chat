@@ -11,8 +11,9 @@ use tauri::{
 use url::Url;
 
 use crate::constants::{
-    action, APP_NAME, DEFAULT_HEIGHT, DEFAULT_WIDTH, MAIN_WINDOW, MIN_HEIGHT, MIN_WIDTH,
-    SITE_WEBVIEW, TITLEBAR_PAGE, TITLEBAR_WEBVIEW, TOP_BAR_HEIGHT, ZOOM_SIGNAL_PREFIX,
+    action, APP_NAME, DEFAULT_HEIGHT, DEFAULT_WIDTH, DOWNLOADS_PAGE, DOWNLOADS_WEBVIEW,
+    MAIN_WINDOW, MIN_HEIGHT, MIN_WIDTH, SITE_WEBVIEW, TITLEBAR_PAGE, TITLEBAR_WEBVIEW,
+    TOP_BAR_HEIGHT, ZOOM_SIGNAL_PREFIX,
 };
 use crate::settings::{default_url, validate_url, AppState, WindowGeometry};
 use crate::{geometry, injected, navigation, settings_window, tray};
@@ -102,9 +103,10 @@ pub fn apply_theme(app: &AppHandle, dark: bool, tokens: ThemeTokens) {
     DARK_REPORTED.store(true, Ordering::SeqCst);
     let changed = CURRENT_DARK.swap(dark, Ordering::SeqCst) != dark;
     if let Ok(mut guard) = THEME_TOKENS.lock() {
-        *guard = Some(tokens);
+        *guard = Some(tokens.clone());
     }
     sync_shell_state(app);
+    crate::downloads::sync_overlay_theme(app, dark);
     if changed {
         settings_window::sync_theme(app);
     }
@@ -143,6 +145,8 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<Window> {
     let height = size.height as f64 / scale;
     let bar = TOP_BAR_HEIGHT as f64;
 
+    let download_dir = crate::downloads::download_folder_label(app);
+    let download_aria = crate::i18n::download_folder_aria(settings.language, &download_dir);
     let chrome_app = app.clone();
     win.add_child(
         WebviewBuilder::new(TITLEBAR_WEBVIEW, WebviewUrl::App(TITLEBAR_PAGE.into()))
@@ -152,6 +156,8 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<Window> {
                 settings.language,
                 reported_dark(),
                 &theme_tokens(),
+                &download_dir,
+                &download_aria,
             ))
             .on_navigation(move |url| navigation::handle_chrome(&chrome_app, url)),
         LogicalPosition::new(0.0, 0.0),
@@ -202,6 +208,21 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<Window> {
         LogicalPosition::new(0.0, bar),
         LogicalSize::new(width, (height - bar).max(0.0)),
     )?;
+
+    let overlay = win.add_child(
+        WebviewBuilder::new(DOWNLOADS_WEBVIEW, WebviewUrl::App(DOWNLOADS_PAGE.into()))
+            .transparent(true)
+            .focused(false)
+            .initialization_script(injected::downloads_boot(
+                reported_dark(),
+                (height - bar).max(0.0),
+                settings.language,
+            ))
+            .on_navigation(navigation::handle_downloads),
+        LogicalPosition::new(width, bar),
+        LogicalSize::new(412.0, 1.0),
+    )?;
+    let _ = overlay.hide();
 
     let event_app = app.clone();
     win.on_window_event(move |event| match event {
@@ -274,6 +295,7 @@ fn layout_at(app: &AppHandle, scale: f64, width_px: u32, height_px: u32) {
         let _ = site.set_position(LogicalPosition::new(0.0, bar));
         let _ = site.set_size(LogicalSize::new(width, (height - bar).max(0.0)));
     }
+    crate::downloads::layout_overlay(app);
 }
 
 pub fn reveal(win: &Window) {
@@ -847,12 +869,16 @@ pub fn sync_shell_state(app: &AppHandle) {
     };
     let settings = app.state::<AppState>().snapshot();
     let maximized = win.is_maximized().unwrap_or(false);
+    let download_dir = crate::downloads::download_folder_label(app);
+    let download_aria = crate::i18n::download_folder_aria(settings.language, &download_dir);
     let _ = titlebar.eval(injected::update_script(
         settings.always_on_top,
         maximized,
         settings.language,
         reported_dark(),
         &theme_tokens(),
+        &download_dir,
+        &download_aria,
     ));
 }
 

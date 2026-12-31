@@ -25,11 +25,11 @@
 - 文档改动后跑 skill 的 `check-markdown-links.py` 与 `check-line-endings.py`。
 
 ## 验证快照
-- Rust 格式检查、Clippy 与 57 项单元测试通过；脚本语法与构建脚本单测通过。
+- Rust 格式检查、Clippy 与 79 项单元测试通过；脚本语法与构建脚本单测通过。
 
 ## 待办
-- [ ] 实机回归（Windows）：双 webview、设置 popover 居中/工作区收缩、下载（右下角提示/回退/同名去重/文件夹选择）、托盘置顶与最小化状态、语言菜单与滚动条、主窗空闲回收后托盘/快捷键重建。
-- [ ] 实机回归（macOS）：菜单与 `Cmd+W`/`Cmd+,`、交通灯顶栏与拖拽、Dock Reopen、托盘左键菜单、`Command`/`Option` 热键与 `⌘⌃⌥⇧` 显示、缩放、下载提示与文件夹选择对话框、主窗空闲回收后托盘/快捷键重建；正式分发需 Developer ID 签名与公证。
+- [ ] 实机回归（Windows）：三个子 webview、设置 popover 居中/工作区收缩、下载通知栈（右上角、图标、整卡打开文件、动态 1–2 张、顶栏文件夹按钮与悬浮「下载位置：路径」、换语言后悬浮文案即时刷新、回退/同名去重/文件夹选择）、托盘置顶与最小化状态、语言菜单与滚动条、主窗空闲回收后托盘/快捷键重建。
+- [ ] 实机回归（macOS）：菜单与 `Cmd+W`/`Cmd+,`、交通灯顶栏与拖拽、Dock Reopen、托盘左键菜单、`Command`/`Option` 热键与 `⌘⌃⌥⇧` 显示、缩放、下载通知栈与文件夹选择对话框、主窗空闲回收后托盘/快捷键重建；正式分发需 Developer ID 签名与公证。
 - [ ] 评估 Linux 适配范围与打包目标。
 
 ## 活跃坑
@@ -37,7 +37,7 @@
 - 旧版 WebView2 取消导航可能造成瞬时缩放闪帧（当前会经 NavigationCompleted/Finished 重放缩放，不是持久重置）；页面缩放仍走文档标题信号，勿改回哨兵导航。
 - 设置 popover 的位置与高度由页面测量和主窗几何共同决定，改布局后按前端与后端手册的验证项实机检查自适应、居中与工作区收缩。
 - 设置 popover 隐藏即销毁窗口与 WebView，下次打开重建（`settings_window.rs`）；改其生命周期需保留失焦齿轮保护、异步销毁重开等待与 `DialogGuard` 延后隐藏语义，并按手册实机检查收起/重开、录制中关闭与设置保留。
-- 主窗隐藏/最小化满 `IDLE_EVICT_AFTER` 且空闲时销毁窗口与双 WebView（`window.rs`），托盘与快捷键保留；唤起入口按需重建，空闲回收销毁最后一个窗口触发的无退出码 `ExitRequested` 经 `keep_alive_on_reclaim` 拦截，回收避让下载、对话框、录制与站点活动（`activity.js` 哨兵）。实机验证可临时缩短阈值。
+- 主窗隐藏/最小化满 `IDLE_EVICT_AFTER` 且空闲时销毁窗口与三个子 webview（`window.rs`），托盘与快捷键保留；唤起入口按需重建，空闲回收销毁最后一个窗口触发的无退出码 `ExitRequested` 经 `keep_alive_on_reclaim` 拦截，回收避让下载、对话框、录制与站点活动（`activity.js` 哨兵）。实机验证可临时缩短阈值。
 
 ## 文档地图
 - 架构说明 → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)

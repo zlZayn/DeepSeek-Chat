@@ -661,10 +661,13 @@ dependencies = [
 name = "deepseek-chat"
 version = "1.6.4"
 dependencies = [
+ "base64 0.23.1",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "objc2-uniform-type-identifiers",
  "open",
+ "png",
  "rfd",
  "serde",
  "serde_json",
@@ -675,6 +678,7 @@ dependencies = [
  "tauri-plugin-global-shortcut",
  "tauri-plugin-single-instance",
  "url",
+ "windows",
 ]
 
 [[package]]
