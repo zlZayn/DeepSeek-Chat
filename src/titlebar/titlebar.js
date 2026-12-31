@@ -62,6 +62,7 @@
   if (!state.tokens || typeof state.tokens !== 'object') state.tokens = {};
   let lang = typeof boot.lang === 'string' ? boot.lang : '';
   let downloadDir = typeof boot.downloadDir === 'string' ? boot.downloadDir : '';
+  let downloadAria = typeof boot.downloadAria === 'string' ? boot.downloadAria : '';
 
   let prefersDark = false;
   let bar = null;
@@ -176,9 +177,9 @@
     setLabel(controls.pin, state.pinned ? LABELS.pinOn : LABELS.pinOff);
     if (controls.downloads) {
       const label = LABELS.downloadDir || '';
-      controls.downloads.title = downloadDir || label;
-      const aria = downloadDir ? (label ? `${label}：${downloadDir}` : downloadDir) : label;
-      if (aria) controls.downloads.setAttribute('aria-label', aria);
+      const tip = downloadAria || downloadDir || label;
+      controls.downloads.title = tip;
+      if (tip) controls.downloads.setAttribute('aria-label', tip);
       else controls.downloads.removeAttribute('aria-label');
     }
     setLabel(controls.settings, LABELS.settings);
@@ -261,6 +262,7 @@
       if (next.labels) Object.assign(LABELS, next.labels);
       if (typeof next.lang === 'string' && next.lang) lang = next.lang;
       if (typeof next.downloadDir === 'string') downloadDir = next.downloadDir;
+      if (typeof next.downloadAria === 'string') downloadAria = next.downloadAria;
       for (const key of ['pinned', 'maximized', 'dark']) {
         if (key in next) state[key] = next[key];
       }

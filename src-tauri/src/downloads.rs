@@ -437,29 +437,18 @@ fn extension_for(name: &str) -> String {
 }
 
 fn base_payload(
-    language: Language,
     id: u64,
     state: &str,
     name: &str,
     folder: &str,
     announce: &str,
 ) -> serde_json::Value {
-    let labels = i18n::download_labels(language);
-    let status = match state {
-        "downloading" => labels.downloading,
-        "done" => labels.done,
-        _ => labels.failed,
-    };
     serde_json::json!({
         "id": id,
-        "lang": language.html_lang(),
         "state": state,
         "name": name,
         "folder": folder,
         "ext": extension_for(name),
-        "status": status,
-        "openFile": labels.open_file,
-        "region": labels.region,
         "announce": announce,
     })
 }
@@ -467,7 +456,7 @@ fn base_payload(
 fn announce_started(app: &AppHandle, language: Language, id: u64, path: &Path) {
     let (name, folder) = file_parts(path);
     let announce = i18n::download_started(language, &name, &folder);
-    let payload = base_payload(language, id, "downloading", &name, &folder, &announce);
+    let payload = base_payload(id, "downloading", &name, &folder, &announce);
     emit_notice(app, payload);
 }
 
@@ -477,7 +466,7 @@ fn announce_done(app: &AppHandle, language: Language, id: u64, path: Option<&Pat
         None => (String::new(), String::new()),
     };
     let announce = i18n::download_done(language, &name, &folder);
-    let mut payload = base_payload(language, id, "done", &name, &folder, &announce);
+    let mut payload = base_payload(id, "done", &name, &folder, &announce);
     let mut icon_path = None;
     if let Some(path) = path {
         let open_token = {
@@ -495,7 +484,7 @@ fn announce_done(app: &AppHandle, language: Language, id: u64, path: Option<&Pat
 
 fn announce_failed(app: &AppHandle, language: Language, id: u64, name: &str, url: &str) {
     let announce = i18n::download_failed(language, name);
-    let payload = base_payload(language, id, "failed", name, "", &announce);
+    let payload = base_payload(id, "failed", name, "", &announce);
     emit_notice(app, payload);
     crate::diag::error(format!("download failed: {url}"));
 }
@@ -676,6 +665,16 @@ pub fn sync_overlay_theme(app: &AppHandle, dark: bool) {
         serde_json::json!(dark)
     );
     eval_overlay(app, script);
+}
+
+/// Re-render existing download cards and tooltips in the newly selected language.
+pub fn sync_overlay_language(app: &AppHandle, language: Language) {
+    eval_overlay(app, overlay_language_script(language));
+}
+
+fn overlay_language_script(language: Language) -> String {
+    let copy = serde_json::json!(i18n::download_copy(language));
+    format!("window.__dscDownloadsCopy && window.__dscDownloadsCopy({copy});")
 }
 
 #[cfg(target_os = "windows")]
@@ -1220,6 +1219,14 @@ mod tests {
         }
         assert!(tracker.pending.is_empty());
         assert!(tracker.settled.is_empty());
+    }
+
+    #[test]
+    fn language_switch_pushes_the_overlay_copy_pack() {
+        let script = overlay_language_script(Language::En);
+        assert!(script.contains("window.__dscDownloadsCopy"));
+        assert!(script.contains("\"lang\":\"en\""));
+        assert!(script.contains("\"openTitle\":\"Downloaded: Open file: {name}\""));
     }
 
     #[test]

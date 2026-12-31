@@ -31,7 +31,7 @@ pub fn site_script() -> String {
 }
 
 /// Boot script for the local downloads overlay webview.
-pub fn downloads_boot(dark: Option<bool>, viewport_height: f64) -> String {
+pub fn downloads_boot(dark: Option<bool>, viewport_height: f64, language: Language) -> String {
     let boot = json!({
         "actionBase": ACTION_PREFIX,
         "actions": {
@@ -41,6 +41,7 @@ pub fn downloads_boot(dark: Option<bool>, viewport_height: f64) -> String {
     let theme = json!({
         "dark": dark,
         "viewportHeight": viewport_height,
+        "copy": i18n::download_copy(language),
     });
     format!("window.__dscBoot = {boot}; window.__dscDownloadsBoot = {theme};")
 }
@@ -53,6 +54,7 @@ pub fn titlebar_boot(
     dark: Option<bool>,
     tokens: &ThemeTokens,
     download_dir: &str,
+    download_aria: &str,
 ) -> String {
     let boot = json!({
         "title": APP_NAME,
@@ -71,6 +73,7 @@ pub fn titlebar_boot(
         },
         "logoPath": logo_path_data(),
         "downloadDir": download_dir,
+        "downloadAria": download_aria,
         "labels": i18n::labels(language),
         "state": shell_state(pinned, maximized, dark, tokens),
     });
@@ -89,11 +92,13 @@ pub fn update_script(
     dark: Option<bool>,
     tokens: &ThemeTokens,
     download_dir: &str,
+    download_aria: &str,
 ) -> String {
     let mut update = shell_state(pinned, maximized, dark, tokens);
     update["labels"] = json!(i18n::labels(language));
     update["lang"] = json!(language.html_lang());
     update["downloadDir"] = json!(download_dir);
+    update["downloadAria"] = json!(download_aria);
     format!("window.__dscShell && window.__dscShell.update({update});")
 }
 
@@ -236,12 +241,14 @@ mod tests {
 
     #[test]
     fn downloads_boot_carries_open_action() {
-        let boot = downloads_boot(Some(true), 840.0);
+        let boot = downloads_boot(Some(true), 840.0, Language::Zh);
         assert!(boot.contains("__dscBoot"));
         assert!(boot.contains("\"openDownload\":\"open-download\""));
         assert!(boot.contains("__dscDownloadsBoot"));
         assert!(boot.contains("\"dark\":true"));
         assert!(boot.contains("\"viewportHeight\":840.0"));
+        assert!(boot.contains("\"copy\":{"));
+        assert!(boot.contains("\"openTitle\":\"已下载：打开文件：{name}\""));
     }
 
     #[test]
@@ -253,6 +260,7 @@ mod tests {
             Some(true),
             &ThemeTokens::default(),
             "/tmp/downloads",
+            "Download location: /tmp/downloads",
         );
         assert!(boot.contains("window.__dscBoot"));
         assert!(boot.contains("\"openDownloadFolder\":\"open-download-folder\""));
@@ -264,6 +272,7 @@ mod tests {
         assert!(boot.contains("\"ready\":\"shell-ready\""));
         assert!(boot.contains("\"lang\":\"en\""));
         assert!(boot.contains("\"downloadDir\":\"/tmp/downloads\""));
+        assert!(boot.contains("\"downloadAria\":\"Download location: /tmp/downloads\""));
         assert!(boot.contains("\"platform\":\""));
         for key in ["drag", "minimize", "maximize", "close", "togglePin"] {
             assert!(boot.contains(&format!("\"{key}\":")));
@@ -289,12 +298,14 @@ mod tests {
             Some(false),
             &ThemeTokens::default(),
             "/tmp/downloads",
+            "下载位置：/tmp/downloads",
         );
         assert!(script.contains("window.__dscShell && window.__dscShell.update("));
         assert!(script.contains("\"pinned\":true"));
         assert!(script.contains("\"dark\":false"));
         assert!(script.contains("\"lang\":\"zh-CN\""));
         assert!(script.contains("\"downloadDir\":\"/tmp/downloads\""));
+        assert!(script.contains("\"downloadAria\":\"下载位置：/tmp/downloads\""));
         assert!(script.contains("\"labels\":{"));
     }
 
@@ -317,6 +328,8 @@ mod tests {
         assert!(activity.contains("actions.activity"));
         assert!(downloads.contains("__dscDownloadNotice"));
         assert!(downloads.contains("__dscDownloadNoticeIcon"));
+        assert!(downloads.contains("__dscDownloadsCopy"));
+        assert!(downloads.contains("openTitle"));
         assert!(downloads.contains("'openDownload'"));
         assert!(downloads.contains("'open'"));
         assert!(downloads.contains("data-ds-dark-theme"));
@@ -362,6 +375,8 @@ mod tests {
         }
         let used_labels = property_names(titlebar, "LABELS.");
         assert!(!used_labels.is_empty());
+        assert!(titlebar.contains("downloadAria"));
+        assert!(!titlebar.contains('：'));
         for key in used_labels {
             assert!(labels.contains_key(key), "titlebar.js label key: {key}");
         }

@@ -145,6 +145,8 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<Window> {
     let height = size.height as f64 / scale;
     let bar = TOP_BAR_HEIGHT as f64;
 
+    let download_dir = crate::downloads::download_folder_label(app);
+    let download_aria = crate::i18n::download_folder_aria(settings.language, &download_dir);
     let chrome_app = app.clone();
     win.add_child(
         WebviewBuilder::new(TITLEBAR_WEBVIEW, WebviewUrl::App(TITLEBAR_PAGE.into()))
@@ -154,7 +156,8 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<Window> {
                 settings.language,
                 reported_dark(),
                 &theme_tokens(),
-                &crate::downloads::download_folder_label(app),
+                &download_dir,
+                &download_aria,
             ))
             .on_navigation(move |url| navigation::handle_chrome(&chrome_app, url)),
         LogicalPosition::new(0.0, 0.0),
@@ -213,6 +216,7 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<Window> {
             .initialization_script(injected::downloads_boot(
                 reported_dark(),
                 (height - bar).max(0.0),
+                settings.language,
             ))
             .on_navigation(navigation::handle_downloads),
         LogicalPosition::new(width, bar),
@@ -865,13 +869,16 @@ pub fn sync_shell_state(app: &AppHandle) {
     };
     let settings = app.state::<AppState>().snapshot();
     let maximized = win.is_maximized().unwrap_or(false);
+    let download_dir = crate::downloads::download_folder_label(app);
+    let download_aria = crate::i18n::download_folder_aria(settings.language, &download_dir);
     let _ = titlebar.eval(injected::update_script(
         settings.always_on_top,
         maximized,
         settings.language,
         reported_dark(),
         &theme_tokens(),
-        &crate::downloads::download_folder_label(app),
+        &download_dir,
+        &download_aria,
     ));
 }
 

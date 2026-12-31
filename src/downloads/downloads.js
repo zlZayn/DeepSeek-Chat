@@ -21,6 +21,8 @@
   const toLowerCase = String.prototype.toLowerCase;
   const toUpperCase = String.prototype.toUpperCase;
   const startsWith = String.prototype.startsWith;
+  const split = String.prototype.split;
+  const join = Array.prototype.join;
   const encode = encodeURIComponent;
   const doc = document;
   const win = window;
@@ -192,7 +194,7 @@
 
   let autoKey = 0;
   let actionSeq = 0;
-  let uiLang = '';
+  let copy = null;
   let mainViewportHeight = 0;
   let paused = false;
   let themeObserver = null;
@@ -279,6 +281,30 @@
   function readString(obj, key) {
     const value = own(obj, key);
     return typeof value === 'string' ? value : '';
+  }
+
+  function readCopy(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const next = newRecord();
+    next.lang = readString(raw, 'lang');
+    next.downloading = readString(raw, 'downloading');
+    next.done = readString(raw, 'done');
+    next.failed = readString(raw, 'failed');
+    next.region = readString(raw, 'region');
+    next.openTitle = readString(raw, 'openTitle');
+    next.fileFallback = readString(raw, 'fileFallback');
+    return next;
+  }
+
+  function stateLabel(state) {
+    if (!copy || (state !== 'downloading' && state !== 'done' && state !== 'failed')) return '';
+    return state === 'downloading' ? copy.downloading : state === 'done' ? copy.done : copy.failed;
+  }
+
+  function openLabel(name) {
+    const label = name || (copy ? copy.fileFallback : '');
+    if (!copy || !copy.openTitle) return label;
+    return call1(join, call2(split, copy.openTitle, '{name}'), label);
   }
 
   function readToken(actions) {
@@ -866,14 +892,21 @@ button.dsc-dl-main:focus-visible {
     return queryMatches(darkQuery);
   }
 
+  function syncHostCopy() {
+    if (!host) return;
+    const root = docElement();
+    const lang = (copy && copy.lang) || (root ? call1(getAttribute, root, 'lang') : null);
+    if (typeof lang === 'string' && lang) call2(setAttribute, host, 'lang', lang);
+    else call1(removeAttribute, host, 'lang');
+    if (copy && copy.region) call2(setAttribute, host, 'aria-label', copy.region);
+    else call1(removeAttribute, host, 'aria-label');
+  }
+
   function syncTheme() {
     if (!host) return;
     const dark = detectDark();
     call2(setAttribute, host, 'data-theme', dark ? 'dark' : 'light');
-    const root = docElement();
-    const lang = uiLang || (root ? call1(getAttribute, root, 'lang') : null);
-    if (typeof lang === 'string' && lang) call2(setAttribute, host, 'lang', lang);
-    else call1(removeAttribute, host, 'lang');
+    syncHostCopy();
   }
 
   function observeTheme() {
@@ -1265,9 +1298,7 @@ button.dsc-dl-main:focus-visible {
     setOptionalAttr(it.nameEl, 'title', it.name);
     setText(it.folderBdi, it.folder);
     setOptionalAttr(it.folderEl, 'title', it.folder);
-    if (it.srEl) {
-      setText(it.srEl, it.state === 'done' || it.state === 'legacy' ? '' : it.status || '');
-    }
+    refreshStatus(it);
     if (it.folder) {
       call1(removeAttribute, it.subEl, 'hidden');
       call1(removeAttribute, it.folderEl, 'hidden');
@@ -1275,6 +1306,11 @@ button.dsc-dl-main:focus-visible {
       call2(setAttribute, it.subEl, 'hidden', '');
       call2(setAttribute, it.folderEl, 'hidden', '');
     }
+  }
+
+  function refreshStatus(it) {
+    if (!it.srEl) return;
+    setText(it.srEl, it.state === 'done' || it.state === 'legacy' ? '' : stateLabel(it.state));
   }
 
   function attachCardPause(card, it) {
@@ -1313,10 +1349,7 @@ button.dsc-dl-main:focus-visible {
   }
 
   function setMainLabel(el, it) {
-    const action = it.openFile || '';
-    const name = it.name || '';
-    const base = action && name ? action + '：' + name : action || name;
-    const label = it.status ? it.status + '：' + base : base;
+    const label = openLabel(it.name);
     setOptionalAttr(el, 'title', label);
     setOptionalAttr(el, 'aria-label', label);
   }
@@ -1426,8 +1459,6 @@ button.dsc-dl-main:focus-visible {
     it.name = readString(payload, 'name');
     it.folder = readString(payload, 'folder');
     it.ext = readString(payload, 'ext');
-    it.openFile = readString(payload, 'openFile');
-    it.status = readString(payload, 'status');
     const icon = own(payload, 'icon');
     it.icon = validIcon(icon) ? icon : '';
     it.tokenOpen = readToken(own(payload, 'actions'));
@@ -1472,8 +1503,6 @@ button.dsc-dl-main:focus-visible {
     it.name = '';
     it.folder = '';
     it.ext = '';
-    it.openFile = '';
-    it.status = '';
     it.icon = '';
     it.tokenOpen = '';
     it.timer = 0;
@@ -1555,13 +1584,9 @@ button.dsc-dl-main:focus-visible {
     const name = readString(payload, 'name');
     const folder = readString(payload, 'folder');
     const ext = readString(payload, 'ext');
-    const openFile = readString(payload, 'openFile');
-    const status = readString(payload, 'status');
     if (own(payload, 'name') !== undefined) it.name = name;
     if (own(payload, 'folder') !== undefined) it.folder = folder;
     if (own(payload, 'ext') !== undefined) it.ext = ext;
-    if (own(payload, 'openFile') !== undefined) it.openFile = openFile;
-    if (own(payload, 'status') !== undefined) it.status = status;
     const icon = own(payload, 'icon');
     if (validIcon(icon)) it.icon = icon;
     const actions = own(payload, 'actions');
@@ -1609,17 +1634,11 @@ button.dsc-dl-main:focus-visible {
     if (message) return message;
     const name = readString(payload, 'name');
     if (name) return name;
-    const announce = readString(payload, 'announce');
-    if (announce) return announce;
-    return readString(payload, 'status');
+    return readString(payload, 'announce');
   }
 
-  function upsertLegacy(text, lang) {
+  function upsertLegacy(text) {
     ensureShell();
-    if (typeof lang === 'string' && lang) {
-      uiLang = lang;
-      call2(setAttribute, host, 'lang', lang);
-    }
     const it = createLegacyItem(text);
     insertNewItem(it);
     announce(text);
@@ -1630,20 +1649,11 @@ button.dsc-dl-main:focus-visible {
     if (!state) {
       const text = fallbackText(payload);
       if (!text) return;
-      upsertLegacy(text, '');
-      const region = readString(payload, 'region');
-      if (region) call2(setAttribute, host, 'aria-label', region);
+      upsertLegacy(text);
       return;
     }
 
     ensureShell();
-    const region = readString(payload, 'region');
-    if (region) call2(setAttribute, host, 'aria-label', region);
-    const lang = readString(payload, 'lang');
-    if (lang) {
-      uiLang = lang;
-      call2(setAttribute, host, 'lang', lang);
-    }
 
     const key = keyOfId(own(payload, 'id'));
     if (key) {
@@ -1662,14 +1672,14 @@ button.dsc-dl-main:focus-visible {
 
   /* ---------- public entry points ---------- */
 
-  function notice(payload, lang) {
+  function notice(payload) {
     if (payload === null || payload === undefined) return;
     if (typeof payload !== 'object') {
       let text = '';
       if (typeof payload === 'string') text = payload;
       else if (typeof payload === 'number') text = numToStr(payload);
       if (!text) return;
-      upsertLegacy(text, typeof lang === 'string' ? lang : '');
+      upsertLegacy(text);
       return;
     }
     upsertStructured(payload);
@@ -1687,6 +1697,30 @@ button.dsc-dl-main:focus-visible {
     renderVisual(it);
   }
 
+  function applyCopy(next) {
+    const parsed = readCopy(next);
+    if (!parsed) return;
+    copy = parsed;
+    const root = docElement();
+    if (root && copy.lang) call2(setAttribute, root, 'lang', copy.lang);
+    if (host) syncHostCopy();
+    let cur = head;
+    while (cur) {
+      refreshStatus(cur);
+      if (cur.isMainButton && cur.mainEl) setMainLabel(cur.mainEl, cur);
+      cur = cur.next;
+    }
+  }
+
+  function readBootCopy() {
+    try {
+      const boot = own(win, '__dscDownloadsBoot');
+      return boot ? readCopy(own(boot, 'copy')) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function defineGlobal(name, value) {
     try {
       if (call1(hasOwn, win, name)) return;
@@ -1699,9 +1733,12 @@ button.dsc-dl-main:focus-visible {
     } catch (_) {}
   }
 
+  copy = readBootCopy();
+
   defineGlobal('__dscDownloadNotice', notice);
   defineGlobal('__dscDownloadNoticeIcon', noticeIcon);
   defineGlobal('__dscDownloadsViewport', setMainViewport);
+  defineGlobal('__dscDownloadsCopy', applyCopy);
 
   /* ---------- init-time observers (no DOM until the first notice) ---------- */
 

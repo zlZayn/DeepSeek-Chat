@@ -154,6 +154,7 @@ pub fn set_language(
     state.update(|settings| settings.language = language)?;
     tray::refresh(&app);
     window::sync_shell_state(&app);
+    crate::downloads::sync_overlay_language(&app, language);
     #[cfg(target_os = "macos")]
     if let Err(err) = crate::macos_menu::install(&app) {
         crate::diag::error(format!("failed to refresh macOS menu: {err}"));

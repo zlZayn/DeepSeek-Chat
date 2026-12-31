@@ -540,8 +540,9 @@ struct LanguagePack {
     download_status_downloading: &'static str,
     download_status_done: &'static str,
     download_status_failed: &'static str,
-    open_file: &'static str,
     downloads_region: &'static str,
+    download_open_title: &'static str,
+    download_dir_with_path: &'static str,
 }
 
 fn pack(language: Language) -> LanguagePack {
@@ -558,8 +559,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "下载中",
             download_status_done: "已下载",
             download_status_failed: "下载失败",
-            open_file: "打开文件",
             downloads_region: "下载",
+            download_open_title: "已下载：打开文件：{name}",
+            download_dir_with_path: "下载位置：{path}",
         },
         Language::ZhTw => LanguagePack {
             native_name: "繁體中文（中國台灣）",
@@ -573,8 +575,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "下載中",
             download_status_done: "已下載",
             download_status_failed: "下載失敗",
-            open_file: "開啟檔案",
             downloads_region: "下載",
+            download_open_title: "已下載：開啟檔案：{name}",
+            download_dir_with_path: "下載位置：{path}",
         },
         Language::ZhHk => LanguagePack {
             native_name: "繁體中文（中國香港）",
@@ -588,8 +591,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "下載中",
             download_status_done: "已下載",
             download_status_failed: "下載失敗",
-            open_file: "開啟檔案",
             downloads_region: "下載",
+            download_open_title: "已下載：開啟檔案：{name}",
+            download_dir_with_path: "下載位置：{path}",
         },
         Language::En => LanguagePack {
             native_name: "English",
@@ -603,8 +607,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "Downloading",
             download_status_done: "Downloaded",
             download_status_failed: "Download failed",
-            open_file: "Open file",
             downloads_region: "Downloads",
+            download_open_title: "Downloaded: Open file: {name}",
+            download_dir_with_path: "Download location: {path}",
         },
         Language::Es => LanguagePack {
             native_name: "Español",
@@ -618,8 +623,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "Descargando",
             download_status_done: "Descargado",
             download_status_failed: "Error de descarga",
-            open_file: "Abrir archivo",
             downloads_region: "Descargas",
+            download_open_title: "Descargado: Abrir archivo: {name}",
+            download_dir_with_path: "Ubicación de descargas: {path}",
         },
         Language::Ja => LanguagePack {
             native_name: "日本語",
@@ -633,8 +639,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "ダウンロード中",
             download_status_done: "ダウンロード済み",
             download_status_failed: "ダウンロード失敗",
-            open_file: "ファイルを開く",
             downloads_region: "ダウンロード",
+            download_open_title: "ダウンロード済み：ファイルを開く：{name}",
+            download_dir_with_path: "ダウンロード先：{path}",
         },
         Language::Ko => LanguagePack {
             native_name: "한국어",
@@ -648,8 +655,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "다운로드 중",
             download_status_done: "다운로드 완료",
             download_status_failed: "다운로드 실패",
-            open_file: "파일 열기",
             downloads_region: "다운로드",
+            download_open_title: "다운로드 완료: 파일 열기: {name}",
+            download_dir_with_path: "다운로드 위치: {path}",
         },
         Language::Fr => LanguagePack {
             native_name: "Français",
@@ -663,8 +671,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "Téléchargement",
             download_status_done: "Téléchargé",
             download_status_failed: "Échec du téléchargement",
-            open_file: "Ouvrir le fichier",
             downloads_region: "Téléchargements",
+            download_open_title: "Téléchargé\u{a0}: Ouvrir le fichier\u{a0}: {name}",
+            download_dir_with_path: "Dossier de téléchargement\u{a0}: {path}",
         },
         Language::De => LanguagePack {
             native_name: "Deutsch",
@@ -678,8 +687,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "Wird geladen",
             download_status_done: "Heruntergeladen",
             download_status_failed: "Fehlgeschlagen",
-            open_file: "Datei öffnen",
             downloads_region: "Downloads",
+            download_open_title: "Heruntergeladen: Datei öffnen: {name}",
+            download_dir_with_path: "Downloadordner: {path}",
         },
         Language::Ru => LanguagePack {
             native_name: "Русский",
@@ -693,8 +703,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "Загрузка",
             download_status_done: "Загружено",
             download_status_failed: "Ошибка загрузки",
-            open_file: "Открыть файл",
             downloads_region: "Загрузки",
+            download_open_title: "Загружено: Открыть файл: {name}",
+            download_dir_with_path: "Папка загрузок: {path}",
         },
         Language::Pt => LanguagePack {
             native_name: "Português",
@@ -708,8 +719,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "Baixando",
             download_status_done: "Concluído",
             download_status_failed: "Falha no download",
-            open_file: "Abrir arquivo",
             downloads_region: "Downloads",
+            download_open_title: "Concluído: Abrir arquivo: {name}",
+            download_dir_with_path: "Local de download: {path}",
         },
         Language::It => LanguagePack {
             native_name: "Italiano",
@@ -723,8 +735,9 @@ fn pack(language: Language) -> LanguagePack {
             download_status_downloading: "Download in corso",
             download_status_done: "Completato",
             download_status_failed: "Download non riuscito",
-            open_file: "Apri file",
             downloads_region: "Download",
+            download_open_title: "Completato: Apri file: {name}",
+            download_dir_with_path: "Cartella di download: {path}",
         },
     }
 }
@@ -777,24 +790,38 @@ pub fn download_failed(language: Language, name: &str) -> String {
     fill_template(pack.download_failed, name, "")
 }
 
-#[derive(Clone, Copy)]
-pub struct DownloadLabels {
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadCopy {
+    pub lang: &'static str,
     pub downloading: &'static str,
     pub done: &'static str,
     pub failed: &'static str,
-    pub open_file: &'static str,
     pub region: &'static str,
+    pub open_title: &'static str,
+    pub file_fallback: &'static str,
 }
 
-pub fn download_labels(language: Language) -> DownloadLabels {
+pub fn download_copy(language: Language) -> DownloadCopy {
     let pack = pack(language);
-    DownloadLabels {
+    DownloadCopy {
+        lang: language.html_lang(),
         downloading: pack.download_status_downloading,
         done: pack.download_status_done,
         failed: pack.download_status_failed,
-        open_file: pack.open_file,
         region: pack.downloads_region,
+        open_title: pack.download_open_title,
+        file_fallback: pack.file_fallback,
     }
+}
+
+pub fn download_folder_aria(language: Language, path: &str) -> String {
+    if path.is_empty() {
+        return labels(language).download_dir.to_string();
+    }
+    pack(language)
+        .download_dir_with_path
+        .replace("{path}", path)
 }
 
 fn fill_template(template: &str, name: &str, folder: &str) -> String {
@@ -889,16 +916,26 @@ mod tests {
                 !started.contains("{name}") && !started.contains("{folder}"),
                 "{language:?}"
             );
-            let copy = download_labels(language);
+            let copy = download_copy(language);
             for text in [
                 copy.downloading,
                 copy.done,
                 copy.failed,
-                copy.open_file,
                 copy.region,
+                copy.open_title,
+                copy.file_fallback,
             ] {
                 assert!(!text.trim().is_empty(), "{language:?}");
             }
+            assert!(copy.open_title.contains("{name}"), "{language:?}");
+            let title = copy.open_title.replace("{name}", "a.pdf");
+            assert!(title.contains("a.pdf"), "{language:?}");
+            assert!(!title.contains("{name}"), "{language:?}");
+            assert!(!copy.lang.trim().is_empty(), "{language:?}");
+            let folder = download_folder_aria(language, "C:\\dir");
+            assert!(folder.contains("C:\\dir"), "{language:?}");
+            assert!(!folder.contains("{path}"), "{language:?}");
+            assert!(!download_folder_aria(language, "").trim().is_empty());
             let failed = download_failed(language, "a.pdf");
             assert!(failed.contains("a.pdf"), "{language:?}");
             let failed = download_failed(language, "");
@@ -928,5 +965,14 @@ mod tests {
             "已下載 a.pdf 至 C:\\dir"
         );
         assert_eq!(download_failed(Language::ZhHk, ""), "下載失敗：檔案");
+        assert_eq!(
+            download_copy(Language::En).open_title,
+            "Downloaded: Open file: {name}"
+        );
+        assert_eq!(
+            download_folder_aria(Language::Zh, "C:\\dir"),
+            "下载位置：C:\\dir"
+        );
+        assert_eq!(download_folder_aria(Language::En, ""), "Download location");
     }
 }
