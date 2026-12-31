@@ -20,7 +20,7 @@
   3. 打 tag 并推送：`git tag vX.Y.Z && git push origin vX.Y.Z`。
   4. 创建 Release 并附上各平台产物与 SHA-256；`dist/` 中的文件名含空格（如 `DeepSeek Chat_X.Y.Z_x64-setup.exe`、`DeepSeek Chat_X.Y.Z_<arch>.dmg`），在命令中需要加引号。
 - `node scripts/build.mjs check-js`：校验 `src/` 下 JS 与 `scripts/` 下 JS/MJS 语法；单文件可用 `node --check <file>`。构建脚本纯函数测试用 `node --test scripts/build.test.mjs`。
-- CI：push 到 `main` 与 PR 在 `windows-latest` 和 `macos-latest` 跑 `check-js`、构建脚本 node:test、`cargo fmt --check`、`cargo clippy --all-targets -D warnings` 与完整 `cargo test`（仅文档改动跳过；新推送取消同 ref 的旧运行）；macOS DMG 由独立的 `macOS Bundle` workflow 手动触发（`gh workflow run macos-bundle.yml --ref main`；`macos-15-intel` 上构建 universal 包）并上传 `macos-dmg` artifact。
+- CI：push 到 `main` 与 PR 在 `windows-latest` 和 `macos-15-intel` 跑 `check-js`、构建脚本 node:test、`cargo fmt --check`、`cargo clippy --all-targets -D warnings` 与完整 `cargo test`（仅文档改动跳过；新推送取消同 ref 的旧运行）；macOS DMG 由独立的 `macOS Bundle` workflow 手动触发（`gh workflow run macos-bundle.yml --ref main`；`macos-15-intel` 上构建 universal 包）并上传 `macos-dmg` artifact。
 - 文档改动后跑 skill 的 `check-markdown-links.py` 与 `check-line-endings.py`。
 
 ## 验证快照
