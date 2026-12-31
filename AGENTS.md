@@ -9,6 +9,7 @@
 - 页面缩放只经站点文档标题信号 `zoom-in` / `zoom-out` / `zoom-reset`（不经导航，避免旧版 WebView2 取消导航的瞬时缩放闪帧），不启用 `zoom_hotkeys_enabled`，不向站点授予缩放权限。
 - 下载经 Tauri `on_download` 接管，设置页可用系统文件夹对话框选择下载目录；规则与边界见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 - 提交信息按 `type(scope): summary`，例如 `docs(readme): add disclaimer`。
+- PR 标题按 `type(scope): summary`：`type` 与唯一 `type:` 标签同词，`scope` 对应至少一个 `area:` 标签（可用 area 名或更细的模块词）；待 Windows/macOS 实机验证时加 `needs: manual-qa`。
 
 ## 常用命令
 - `node scripts/build.mjs check|test|dev|exe|bundle|check-js`：跨平台构建入口，固定从仓库根执行并检查 cargo / Tauri CLI；`npm run check|test|dev|build|check:js` 是快捷包装（`build` = `bundle`），`npm run tauri` 仅作逃生口。
