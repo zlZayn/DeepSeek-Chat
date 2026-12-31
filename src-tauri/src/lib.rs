@@ -105,7 +105,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     if let Some(accelerator) = settings.hotkey.as_deref() {
         if let Err(err) = hotkey::register(&handle, accelerator) {
-            eprintln!("failed to register saved shortcut {accelerator}: {:?}", err.code());
+            eprintln!(
+                "failed to register saved shortcut {accelerator}: {:?}",
+                err.code()
+            );
         }
     }
     Ok(())

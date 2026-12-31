@@ -36,21 +36,16 @@ pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
                     .filter(|parent| parent.is_dir())
                     .map(|parent| parent.to_path_buf())
             });
-            if let (Some(dir), Some(name)) = (
-                dir,
-                destination.file_name().map(|name| name.to_os_string()),
-            ) {
+            if let (Some(dir), Some(name)) =
+                (dir, destination.file_name().map(|name| name.to_os_string()))
+            {
                 *destination = unique_path(&dir, &name);
             }
             remember_destination(url.as_str(), destination);
             ACTIVE_DOWNLOADS.fetch_add(1, Ordering::SeqCst);
             true
         }
-        DownloadEvent::Finished {
-            url,
-            path,
-            success,
-        } => {
+        DownloadEvent::Finished { url, path, success } => {
             let _ = ACTIVE_DOWNLOADS.try_update(Ordering::SeqCst, Ordering::SeqCst, |active| {
                 Some(active.saturating_sub(1))
             });
@@ -155,7 +150,10 @@ pub fn unique_path(dir: &Path, file_name: &OsStr) -> PathBuf {
         return first;
     }
     let name = Path::new(file_name);
-    let stem = name.file_stem().unwrap_or(name.as_os_str()).to_string_lossy();
+    let stem = name
+        .file_stem()
+        .unwrap_or(name.as_os_str())
+        .to_string_lossy();
     let extension = name.extension().map(|ext| ext.to_string_lossy());
     for index in 1..10_000u32 {
         let candidate = match &extension {
