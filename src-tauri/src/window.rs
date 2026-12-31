@@ -399,10 +399,9 @@ pub fn hide(app: &AppHandle) {
 }
 
 pub fn save_geometry(app: &AppHandle) {
-    let Some(win) = main_window(app) else {
-        return;
-    };
-    let saved = capture_geometry(&win).or_else(cached_geometry);
+    let saved = main_window(app)
+        .and_then(|win| capture_geometry(&win))
+        .or_else(cached_geometry);
     if let Some(saved) = saved {
         if let Err(err) = app
             .state::<AppState>()
