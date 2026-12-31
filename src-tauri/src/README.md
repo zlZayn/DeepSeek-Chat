@@ -6,6 +6,7 @@
 ## 模块索引
 - `lib.rs`：模块与插件装配、启动流程（`--autostart` 不预建主窗）、macOS 菜单安装与菜单事件（打开设置、隐藏、最小化）、Dock Reopen 唤起主窗、退出请求保存几何并在空闲回收销毁最后一个窗口时拦截退出（`keep_alive_on_reclaim`，带退出码的显式退出照常放行）；改插件或启动参数时复核 `window.rs`、`tray.rs`、`macos_menu.rs` 的启动与显隐路径。
 - `main.rs`：release 构建在 Windows 隐藏控制台（`windows_subsystem`），其他平台不设置。
+- `diag.rs`：轻量日志初始化（`app_log_dir` 下 `deepseek-chat.log`，超过 1 MiB 轮转到 `.old`，并保留 stderr 输出）；生命周期与持久化等关键失败经 `diag::error` 记录，下载成功经 `diag::info` 记录。
 - `language.rs`：界面语言元数据与顺序（`Language`、`Language::ALL`）、稳定代码（`code`）、`html_lang`、系统 locale / 存储代码解析（`parse`）与 Serde；新增语言先在此加变体、顺序、代码与 locale 映射，再补 `i18n.rs` 语言包；`ALL` 同时驱动设置页选项。
 - `constants.rs`：应用名、默认网址、窗口尺寸、webview label 与页面、动作名与前缀、缩放信号前缀、macOS 菜单 ID；改尺寸同步 `window.rs`、`geometry.rs`、`settings_window.rs`；改 label/页面同步 `window.rs`、`settings_window.rs`；改动作（含 `zoom-in` / `zoom-out` / `zoom-reset`）同步 `injected.rs`、`navigation.rs`、`../../src/inject/` 与 `../../src/titlebar/`，缩放动作名与信号前缀同步 `window.rs`；改菜单 ID 同步 `macos_menu.rs`、`lib.rs`。
 - `settings.rs`：配置结构（含 `download_dir`）、校验与原子落盘；`Language` 来自 `language.rs`，反序列化时未知语言回退默认；改字段同步 `commands.rs`、`downloads.rs` 与 `../../src/settings/settings.js`。

@@ -84,7 +84,7 @@ pub fn set_recording(app: &AppHandle, active: bool) {
     if active {
         let _ = app.remove_menu();
     } else if let Err(err) = install(app) {
-        eprintln!("failed to restore macOS menu: {err}");
+        crate::diag::error(format!("failed to restore macOS menu: {err}"));
     }
 }
 
@@ -92,7 +92,7 @@ pub fn set_recording(app: &AppHandle, active: bool) {
 pub fn ensure_installed(app: &AppHandle) {
     if app.menu().is_none() {
         if let Err(err) = install(app) {
-            eprintln!("failed to restore macOS menu: {err}");
+            crate::diag::error(format!("failed to restore macOS menu: {err}"));
         }
     }
 }

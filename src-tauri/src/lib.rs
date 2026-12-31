@@ -1,5 +1,6 @@
 mod commands;
 mod constants;
+mod diag;
 mod downloads;
 mod geometry;
 mod hotkey;
@@ -87,13 +88,14 @@ pub fn run() {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
+    diag::init(&handle);
     let (settings, path) = settings::load_settings(&handle);
     app.manage(AppState::new(settings.clone(), path));
 
     sync_autostart(&handle, settings.autostart);
     #[cfg(target_os = "macos")]
     if let Err(err) = macos_menu::install(&handle) {
-        eprintln!("failed to install macOS menu: {err}");
+        diag::error(format!("failed to install macOS menu: {err}"));
     }
     tray::create(&handle)?;
     window::start_idle_watch(&handle);
@@ -106,10 +108,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     if let Some(accelerator) = settings.hotkey.as_deref() {
         if let Err(err) = hotkey::register(&handle, accelerator) {
-            eprintln!(
+            diag::error(format!(
                 "failed to register saved shortcut {accelerator}: {:?}",
                 err.code()
-            );
+            ));
         }
     }
     Ok(())
@@ -119,9 +121,13 @@ fn sync_autostart(handle: &tauri::AppHandle, enabled: bool) {
     let autolaunch = handle.autolaunch();
     if enabled {
         // Rewrite the login item so it tracks the current executable path.
-        let _ = autolaunch.enable();
+        if let Err(err) = autolaunch.enable() {
+            diag::error(format!("failed to enable autostart at launch: {err}"));
+        }
     } else if autolaunch.is_enabled().unwrap_or(false) {
-        let _ = autolaunch.disable();
+        if let Err(err) = autolaunch.disable() {
+            diag::error(format!("failed to disable autostart at launch: {err}"));
+        }
     }
 }
 

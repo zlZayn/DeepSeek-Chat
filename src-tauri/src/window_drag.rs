@@ -58,7 +58,7 @@ pub fn start_window_drag(window: tauri::WebviewWindow) -> Result<(), String> {
         window
             .run_on_main_thread(move || {
                 if let Err(err) = macos::drag_from_mouse_down(&target) {
-                    eprintln!("failed to start window drag: {err}");
+                    crate::diag::error(format!("failed to start window drag: {err}"));
                 }
             })
             .map_err(|err| err.to_string())

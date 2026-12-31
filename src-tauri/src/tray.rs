@@ -92,7 +92,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 pub fn refresh(app: &AppHandle) {
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         if let Ok(menu) = build_menu(app) {
-            let _ = tray.set_menu(Some(menu));
+            if let Err(err) = tray.set_menu(Some(menu)) {
+                crate::diag::error(format!("failed to refresh tray menu: {err}"));
+            }
         }
     }
 }
@@ -104,7 +106,9 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
         MENU_PIN => window::toggle_pin(app),
         MENU_AUTOSTART => {
             let enabled = !app.state::<AppState>().snapshot().autostart;
-            let _ = commands::apply_autostart(app, enabled);
+            if let Err(err) = commands::apply_autostart(app, enabled) {
+                crate::diag::error(format!("failed to toggle autostart: {err}"));
+            }
         }
         MENU_QUIT => {
             window::save_geometry(app);
