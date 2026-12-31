@@ -13,7 +13,7 @@
   - `zoom.js`：`Cmd/Ctrl` + `+`/`-`/`0`、`Ctrl`+滚轮与触控板捏合手势经文档标题信号触发 `zoom-in` / `zoom-out` / `zoom-reset`（不经导航）。
   - `theme.js`：读取 `--dsw-alias-*`，`bg` 缺失时回退 `body` 背景色，上报深浅色与配色；Rust `ThemeTokens` 是字段白名单，顶栏按 `--dsc-<key>` 应用且只接受 CSS 颜色值。
   - `activity.js`：监听页面 DOM 变化，每 1.5s 检查（`QUIET_MS` 静默窗口内或本轮有 DOM 变动即忙碌），经 `activity?busy=1|0` 哨兵上报，供 Rust 空闲回收避让仍在生成的内容。
-- `assets/logo.svg`：品牌鲸鱼标，仅作顶栏 logo 的 path 来源（`injected.rs` 提取）；打包图标在 `src-tauri/icons/`。
+- `assets/logo.svg`：品牌鲸鱼标，仅作顶栏 logo 的 path 来源，路径带 `id="dsc-logo-path"` 标记，由 `injected.rs` 按标记提取（改标记同步 `injected.rs`）；打包图标在 `src-tauri/icons/`。
 
 ## 变更路由
 - 改界面文案 → 改 `src-tauri/src/i18n.rs`（12 套语言；快捷键提示按 macOS / 非 macOS 区分）。
