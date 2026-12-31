@@ -87,15 +87,36 @@ fn shell_state(pinned: bool, maximized: bool, dark: Option<bool>, tokens: &Theme
     })
 }
 
+/// `id` attribute of the `<path>` in `assets/logo.svg` that supplies the titlebar logo.
+const LOGO_PATH_ID: &str = "dsc-logo-path";
+
 fn logo_path() -> &'static str {
-    const SVG: &str = include_str!("../../src/assets/logo.svg");
-    const START: &str = "d=\"";
-    SVG.find(START)
-        .and_then(|offset| {
-            let rest = &SVG[offset + START.len()..];
-            rest.find('"').map(|end| &rest[..end])
-        })
-        .unwrap_or_default()
+    logo_path_from(include_str!("../../src/assets/logo.svg")).unwrap_or_default()
+}
+
+/// Extract the `d` attribute of the `<path>` tagged with `LOGO_PATH_ID`, ignoring other paths.
+fn logo_path_from(svg: &str) -> Option<&str> {
+    svg.match_indices("<path").find_map(|(index, _)| {
+        let tag = &svg[index..];
+        let tag = &tag[..tag.find('>')?];
+        if path_attribute(tag, "id") != Some(LOGO_PATH_ID) {
+            return None;
+        }
+        path_attribute(tag, "d")
+    })
+}
+
+/// Read an attribute value from a start tag, matching `name="` at an attribute boundary.
+fn path_attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let needle = format!("{name}=\"");
+    let (index, _) = tag.match_indices(&needle).find(|(index, _)| {
+        tag[..*index]
+            .chars()
+            .next_back()
+            .is_some_and(char::is_whitespace)
+    })?;
+    let rest = &tag[index + needle.len()..];
+    rest.find('"').map(|end| &rest[..end])
 }
 
 #[cfg(test)]
@@ -143,6 +164,38 @@ mod tests {
     }
 
     #[test]
+    fn logo_path_matches_marked_path() {
+        let svg = include_str!("../../src/assets/logo.svg");
+        let mut marked = svg.split("<path").skip(1).filter(|tag| {
+            tag.split('>')
+                .next()
+                .is_some_and(|start_tag| start_tag.contains(" id=\"dsc-logo-path\""))
+        });
+        let tag = marked.next().expect("marked logo path in assets/logo.svg");
+        assert!(marked.next().is_none(), "duplicate dsc-logo-path marker");
+        let d = tag
+            .split(" d=\"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .expect("d attribute on marked logo path");
+        assert_eq!(logo_path(), d);
+    }
+
+    #[test]
+    fn logo_path_ignores_unmarked_paths() {
+        let svg = concat!(
+            "<svg>",
+            "<path id=\"decoy\" d=\"M0 0\"/>",
+            "<path fill=\"none\" d=\"M1 1\" id=\"dsc-logo-path\"/>",
+            "</svg>",
+        );
+        assert_eq!(logo_path_from(svg), Some("M1 1"));
+
+        let unmarked = "<svg><path d=\"M0 0\"/></svg>";
+        assert_eq!(logo_path_from(unmarked), None);
+    }
+
+    #[test]
     fn site_script_contract() {
         let script = site_script();
         assert!(script.contains("window.__dscBoot"));
@@ -173,6 +226,7 @@ mod tests {
         assert!(boot.contains("\"pinned\":true"));
         assert!(boot.contains("\"dark\":true"));
         assert!(boot.contains("\"pinOff\":\"Always on top\""));
+        assert!(boot.contains(&format!("\"logoPath\":\"{}\"", logo_path())));
         assert!(boot.contains("\"openSettings\":\"open-settings\""));
         assert!(boot.contains("\"ready\":\"shell-ready\""));
         assert!(boot.contains("\"lang\":\"en\""));
