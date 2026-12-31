@@ -11,7 +11,30 @@ use crate::constants::SITE_WEBVIEW;
 use crate::i18n;
 use crate::settings::AppState;
 
-static PENDING_DESTINATIONS: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
+const MAX_PENDING_DESTINATIONS: usize = 32;
+
+#[derive(Default)]
+struct DestinationQueue {
+    entries: Vec<(String, PathBuf)>,
+}
+
+impl DestinationQueue {
+    fn remember(&mut self, url: &str, path: &Path) {
+        self.entries.push((url.to_string(), path.to_path_buf()));
+        if self.entries.len() > MAX_PENDING_DESTINATIONS {
+            self.entries.remove(0);
+        }
+    }
+
+    fn take(&mut self, url: &str) -> Option<PathBuf> {
+        let index = self.entries.iter().position(|(key, _)| key == url)?;
+        Some(self.entries.remove(index).1)
+    }
+}
+
+static PENDING_DESTINATIONS: Mutex<DestinationQueue> = Mutex::new(DestinationQueue {
+    entries: Vec::new(),
+});
 static ACTIVE_DOWNLOADS: AtomicUsize = AtomicUsize::new(0);
 
 /// Downloads currently in flight; idle reclaim waits until none remain.
@@ -23,7 +46,7 @@ pub fn has_active() -> bool {
 pub fn reset_state() {
     ACTIVE_DOWNLOADS.store(0, Ordering::SeqCst);
     if let Ok(mut pending) = PENDING_DESTINATIONS.lock() {
-        pending.clear();
+        pending.entries.clear();
     }
 }
 
@@ -97,18 +120,12 @@ pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
 
 fn remember_destination(url: &str, path: &Path) {
     if let Ok(mut pending) = PENDING_DESTINATIONS.lock() {
-        pending.retain(|(key, _)| key != url);
-        pending.push((url.to_string(), path.to_path_buf()));
-        if pending.len() > 32 {
-            pending.remove(0);
-        }
+        pending.remember(url, path);
     }
 }
 
 fn take_destination(url: &str) -> Option<PathBuf> {
-    let mut pending = PENDING_DESTINATIONS.lock().ok()?;
-    let index = pending.iter().position(|(key, _)| key == url)?;
-    Some(pending.remove(index).1)
+    PENDING_DESTINATIONS.lock().ok()?.take(url)
 }
 
 /// Directory chosen in settings, if it is still usable; otherwise `None`
@@ -223,5 +240,41 @@ mod tests {
             dir.join("notes (1)")
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn queues_destinations_per_url_in_request_order() {
+        let mut queue = DestinationQueue::default();
+        queue.remember("https://example.com/a", Path::new("a (1).bin"));
+        queue.remember("https://example.com/b", Path::new("b.bin"));
+        queue.remember("https://example.com/a", Path::new("a (2).bin"));
+
+        assert_eq!(
+            queue.take("https://example.com/a"),
+            Some(PathBuf::from("a (1).bin"))
+        );
+        assert_eq!(
+            queue.take("https://example.com/b"),
+            Some(PathBuf::from("b.bin"))
+        );
+        assert_eq!(
+            queue.take("https://example.com/a"),
+            Some(PathBuf::from("a (2).bin"))
+        );
+        assert_eq!(queue.take("https://example.com/a"), None);
+    }
+
+    #[test]
+    fn caps_pending_destinations() {
+        let mut queue = DestinationQueue::default();
+        for index in 0..=MAX_PENDING_DESTINATIONS {
+            queue.remember(
+                &format!("https://example.com/{index}"),
+                Path::new(&format!("{index}.bin")),
+            );
+        }
+        assert_eq!(queue.entries.len(), MAX_PENDING_DESTINATIONS);
+        assert_eq!(queue.take("https://example.com/0"), None);
+        assert!(queue.take("https://example.com/1").is_some());
     }
 }
