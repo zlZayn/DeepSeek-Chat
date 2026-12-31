@@ -18,7 +18,7 @@
 - macOS 顶栏左侧为交通灯风格按钮（关闭、最小化、缩放），右侧为图钉/设置；其他平台沿用右侧窗口按钮。macOS 拖拽调用应用命令 `start_window_drag`（实现见 `window_drag.rs`），其他平台走 `drag` 哨兵；双击最大化统一走 `maximize` 哨兵。
 
 ## 契约
-- Rust 通过 `window.__dscBoot` 向顶栏下发标题、语言、平台、动作前缀、动作名、logo 路径、文案与状态（置顶、最大化、深浅色、配色 token）。
+- Rust 通过 `window.__dscBoot` 向顶栏下发标题、语言、平台、动作前缀、动作名、logo 路径数据（SVG `d`）、文案与状态（置顶、最大化、深浅色、配色 token）。
 - 站点收到 `platform`、动作前缀、缩放信号前缀与 `openExternal` / `theme` / `activity` / `zoomIn` / `zoomOut` / `zoomReset` 动作名。
 - 除页面缩放外，顶栏与站点动作都触发 `/__dsc_action__/<name>` 哨兵导航，由各自的 `on_navigation` 拦截执行；动作名见 `constants::action`。页面缩放经站点文档标题信号（前缀 `constants::ZOOM_SIGNAL_PREFIX`）交给 `window.rs`，不触发导航，避免旧版 WebView2 取消导航时可能出现的瞬时缩放闪帧。哨兵导航不进入网络；顶栏挂载后经 `shell-ready` 触发一次状态同步；唯一例外是 macOS 顶栏拖拽的应用命令。
 - 设置页是本地页面，通过 IPC 命令读写配置、调整尺寸与收起自身；除页面缩放外，主窗口动作只经哨兵分发。`pick_download_dir` 打开系统文件夹对话框。
@@ -28,7 +28,7 @@
 - 站点脚本读取 `--dsw-alias-*` 变量，经哨兵 `theme` 上报深浅色与配色；Rust 缓存后推给顶栏，顶栏无 token 时用官方回退色。
 - 站点 `activity.js` 根据 DOM 变化经哨兵 `activity` 上报忙碌/空闲，供主窗空闲回收避让仍在生成的内容。
 - 页面缩放由站点 `zoom.js` 捕获 `Cmd/Ctrl` + `+`/`-`/`0`、`Ctrl`+滚轮与触控板捏合手势，经文档标题信号交付 `zoom-in` / `zoom-out` / `zoom-reset`（不触发导航）给 Rust；级别 0.5–3.0、步进 0.1，页面加载完成后重新应用，任意目标 URL 均可用。
-- macOS 原生菜单提供标准编辑快捷键（`Cmd+C/V/X/A`）、`Cmd+Q`、`Cmd+M` 最小化、`Cmd+W` 隐藏到托盘、`Cmd+,` 打开设置；录制快捷键时临时移除菜单，结束后重建，切换语言也会重建。Dock 点击（`RunEvent::Reopen`）唤起主窗。
+- macOS 原生菜单提供标准编辑快捷键（`Cmd+C/V/X/A`）、`Cmd+Q`、`Cmd+M` 最小化、`Cmd+W` 隐藏到托盘、`Cmd+,` 切换设置 popover（已打开则收起）；录制快捷键时临时移除菜单，结束后重建，切换语言也会重建。Dock 点击（`RunEvent::Reopen`）唤起主窗。
 - 唤起主窗口或站点加载完成且主窗聚焦时，显式聚焦站点 webview，并重试聚焦页面最靠下的可见输入框。
 - 设置 popover 是主窗口的 owned 子窗口，承载本地设置页：相对主窗内容区居中，按目标显示器工作区收缩宽高并限制在工作区内；失焦约 160ms 后自动收起，主窗隐藏或最小化时一并收起。popover 收起即销毁窗口与其 WebView，下次打开重新创建并加载设置页。高度由内容驱动，避免高 DPI 或小工作区下滚动、裁切。
 

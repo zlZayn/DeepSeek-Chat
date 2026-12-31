@@ -53,7 +53,7 @@ pub fn titlebar_boot(
             "togglePin": action::TOGGLE_PIN,
             "ready": action::SHELL_READY,
         },
-        "logoPath": logo_path(),
+        "logoPath": logo_path_data(),
         "labels": i18n::labels(language),
         "state": shell_state(pinned, maximized, dark, tokens),
     });
@@ -90,7 +90,8 @@ fn shell_state(pinned: bool, maximized: bool, dark: Option<bool>, tokens: &Theme
 /// `id` attribute of the `<path>` in `assets/logo.svg` that supplies the titlebar logo.
 const LOGO_PATH_ID: &str = "dsc-logo-path";
 
-fn logo_path() -> &'static str {
+/// SVG path data (`d` attribute) for the titlebar brand mark.
+fn logo_path_data() -> &'static str {
     logo_path_from(include_str!("../../src/assets/logo.svg")).unwrap_or_default()
 }
 
@@ -157,10 +158,10 @@ mod tests {
     }
 
     #[test]
-    fn logo_path_is_extracted() {
-        let path = logo_path();
-        assert!(path.starts_with('M'));
-        assert!(path.len() > 100);
+    fn logo_path_data_is_extracted() {
+        let path_data = logo_path_data();
+        assert!(path_data.starts_with('M'));
+        assert!(path_data.len() > 100);
     }
 
     #[test]
@@ -178,7 +179,7 @@ mod tests {
             .nth(1)
             .and_then(|rest| rest.split('"').next())
             .expect("d attribute on marked logo path");
-        assert_eq!(logo_path(), d);
+        assert_eq!(logo_path_data(), d);
     }
 
     #[test]
@@ -226,7 +227,7 @@ mod tests {
         assert!(boot.contains("\"pinned\":true"));
         assert!(boot.contains("\"dark\":true"));
         assert!(boot.contains("\"pinOff\":\"Always on top\""));
-        assert!(boot.contains(&format!("\"logoPath\":\"{}\"", logo_path())));
+        assert!(boot.contains(&format!("\"logoPath\":\"{}\"", logo_path_data())));
         assert!(boot.contains("\"openSettings\":\"open-settings\""));
         assert!(boot.contains("\"ready\":\"shell-ready\""));
         assert!(boot.contains("\"lang\":\"en\""));

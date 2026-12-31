@@ -15,7 +15,8 @@ use crate::window;
 // Popover lifecycle: WANTED is the visible intent, OPEN_GATE serializes the
 // creation handshake and remembers a retry requested while creation is running,
 // PRESENTED marks the popover as shown (is_open), and REVEAL_GENERATION
-// cancels pending blur timers and reveal fallbacks. Closing destroys the
+// cancels pending blur timers and reveal fallbacks. Menu, tray and gear entry
+// points toggle the popover: an open popover closes. Closing destroys the
 // window and its webview so nothing stays resident; the next open builds a
 // fresh one. DIALOG_ACTIVE/PENDING_HIDE defer hiding while a native dialog is
 // open; BLUR_HIDDEN briefly suppresses a gear click that raced with blur-hide;
@@ -89,15 +90,17 @@ pub fn is_open() -> bool {
     WANTED.load(Ordering::SeqCst) && PRESENTED.load(Ordering::SeqCst)
 }
 
-pub fn open(app: &AppHandle) {
-    open_impl(app, false);
+/// Toggle the popover from the tray or the macOS menu.
+pub fn toggle(app: &AppHandle) {
+    toggle_impl(app, false);
 }
 
+/// Toggle from the titlebar gear, ignoring a click that raced with blur-hide.
 pub fn toggle_from_gear(app: &AppHandle) {
-    open_impl(app, true);
+    toggle_impl(app, true);
 }
 
-fn open_impl(app: &AppHandle, from_gear: bool) {
+fn toggle_impl(app: &AppHandle, from_gear: bool) {
     window::ensure_visible(app);
 
     match open_action(

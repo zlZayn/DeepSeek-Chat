@@ -61,7 +61,7 @@ pub fn run() {
         .on_menu_event(|app, event| {
             #[cfg(target_os = "macos")]
             match event.id().as_ref() {
-                crate::constants::MAC_MENU_SETTINGS => crate::settings_window::open(app),
+                crate::constants::MAC_MENU_SETTINGS => crate::settings_window::toggle(app),
                 crate::constants::MAC_MENU_HIDE => window::hide(app),
                 crate::constants::MAC_MENU_MINIMIZE => window::minimize(app),
                 _ => {}
