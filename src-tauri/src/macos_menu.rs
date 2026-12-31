@@ -1,6 +1,4 @@
-use tauri::menu::{
-    AboutMetadata, Menu, MenuItem, PredefinedMenuItem as Predefined, Submenu,
-};
+use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem as Predefined, Submenu};
 use tauri::{AppHandle, Manager};
 
 use crate::constants::{APP_NAME, MAC_MENU_HIDE, MAC_MENU_MINIMIZE, MAC_MENU_SETTINGS};
@@ -64,12 +62,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
             &Predefined::select_all(app, None)?,
         ],
     )?;
-    let view = Submenu::with_items(
-        app,
-        "View",
-        true,
-        &[&Predefined::fullscreen(app, None)?],
-    )?;
+    let view = Submenu::with_items(app, "View", true, &[&Predefined::fullscreen(app, None)?])?;
     let window = Submenu::with_items(
         app,
         "Window",

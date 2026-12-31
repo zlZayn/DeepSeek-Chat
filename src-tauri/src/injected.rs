@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use crate::constants::{action, APP_NAME, ACTION_PREFIX, ZOOM_SIGNAL_PREFIX};
+use crate::constants::{action, ACTION_PREFIX, APP_NAME, ZOOM_SIGNAL_PREFIX};
 use crate::i18n;
 use crate::language::Language;
 use crate::window::ThemeTokens;
@@ -78,12 +78,7 @@ pub fn update_script(
     format!("window.__dscShell && window.__dscShell.update({update});")
 }
 
-fn shell_state(
-    pinned: bool,
-    maximized: bool,
-    dark: Option<bool>,
-    tokens: &ThemeTokens,
-) -> Value {
+fn shell_state(pinned: bool, maximized: bool, dark: Option<bool>, tokens: &ThemeTokens) -> Value {
     json!({
         "pinned": pinned,
         "maximized": maximized,
@@ -131,7 +126,13 @@ mod tests {
 
     #[test]
     fn titlebar_boot_contract() {
-        let boot = titlebar_boot(true, false, Language::En, Some(true), &ThemeTokens::default());
+        let boot = titlebar_boot(
+            true,
+            false,
+            Language::En,
+            Some(true),
+            &ThemeTokens::default(),
+        );
         assert!(boot.contains("window.__dscBoot"));
         assert!(boot.contains("\"pinned\":true"));
         assert!(boot.contains("\"dark\":true"));
@@ -157,7 +158,13 @@ mod tests {
 
     #[test]
     fn update_script_carries_lang_and_labels() {
-        let script = update_script(true, false, Language::Zh, Some(false), &ThemeTokens::default());
+        let script = update_script(
+            true,
+            false,
+            Language::Zh,
+            Some(false),
+            &ThemeTokens::default(),
+        );
         assert!(script.contains("window.__dscShell && window.__dscShell.update("));
         assert!(script.contains("\"pinned\":true"));
         assert!(script.contains("\"dark\":false"));

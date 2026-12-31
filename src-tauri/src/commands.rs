@@ -162,7 +162,9 @@ pub async fn set_download_dir(
     state: State<'_, AppState>,
     path: Option<String>,
 ) -> Result<SettingsDto, String> {
-    let value = match path.map(|value| value.trim().to_string()).filter(|value| !value.is_empty())
+    let value = match path
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
     {
         Some(raw) => Some(
             downloads::validate_dir(&raw)
@@ -181,8 +183,8 @@ pub async fn pick_download_dir(
     app: AppHandle,
     window: tauri::WebviewWindow,
 ) -> Result<Option<String>, String> {
-    let _guard = settings_window::DialogGuard::acquire(&app)
-        .ok_or_else(|| "dialog_busy".to_string())?;
+    let _guard =
+        settings_window::DialogGuard::acquire(&app).ok_or_else(|| "dialog_busy".to_string())?;
     let title = i18n::labels(app.state::<AppState>().snapshot().language).download_dir_choose;
     let selected = rfd::AsyncFileDialog::new()
         .set_title(title)
@@ -213,10 +215,7 @@ pub fn set_shortcut_recording(app: AppHandle, active: bool) {
 }
 
 #[tauri::command]
-pub fn reset_settings(
-    app: AppHandle,
-    state: State<'_, AppState>,
-) -> Result<SettingsDto, String> {
+pub fn reset_settings(app: AppHandle, state: State<'_, AppState>) -> Result<SettingsDto, String> {
     hotkey::unregister(&app, state.snapshot().hotkey.as_deref());
     let _ = app.autolaunch().disable();
 
@@ -277,9 +276,7 @@ mod tests {
         let codes: Vec<&str> = options.iter().map(|option| option.code).collect();
         assert_eq!(
             codes,
-            [
-                "zh", "zh-tw", "zh-hk", "en", "es", "ja", "ko", "fr", "de", "ru", "pt", "it"
-            ]
+            ["zh", "zh-tw", "zh-hk", "en", "es", "ja", "ko", "fr", "de", "ru", "pt", "it"]
         );
         let names: Vec<&str> = options.iter().map(|option| option.name).collect();
         assert_eq!(
@@ -302,10 +299,7 @@ mod tests {
         let html: Vec<&str> = options.iter().map(|option| option.html_lang).collect();
         assert_eq!(
             html,
-            [
-                "zh-CN", "zh-TW", "zh-HK", "en", "es", "ja", "ko", "fr", "de", "ru", "pt-BR",
-                "it"
-            ]
+            ["zh-CN", "zh-TW", "zh-HK", "en", "es", "ja", "ko", "fr", "de", "ru", "pt-BR", "it"]
         );
     }
 }

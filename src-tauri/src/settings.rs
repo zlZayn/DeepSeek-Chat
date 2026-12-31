@@ -86,8 +86,8 @@ pub fn sanitize(mut settings: Settings) -> Settings {
     }
     if let Some(dir) = settings.download_dir.as_deref() {
         let cleaned = dir.trim().trim_matches('"').trim();
-        settings.download_dir = (!cleaned.is_empty() && Path::new(cleaned).is_absolute())
-            .then(|| cleaned.to_string());
+        settings.download_dir =
+            (!cleaned.is_empty() && Path::new(cleaned).is_absolute()).then(|| cleaned.to_string());
     }
     settings
 }
@@ -119,13 +119,15 @@ pub fn settings_path(app: &AppHandle) -> PathBuf {
 pub fn load_settings(app: &AppHandle) -> (Settings, PathBuf) {
     let path = settings_path(app);
     let settings = match fs::read_to_string(&path) {
-        Ok(contents) => match serde_json::from_str::<Settings>(contents.trim_start_matches('\u{feff}')) {
-            Ok(parsed) => parsed,
-            Err(_) => {
-                let _ = fs::copy(&path, path.with_extension("json.bak"));
-                Settings::default()
+        Ok(contents) => {
+            match serde_json::from_str::<Settings>(contents.trim_start_matches('\u{feff}')) {
+                Ok(parsed) => parsed,
+                Err(_) => {
+                    let _ = fs::copy(&path, path.with_extension("json.bak"));
+                    Settings::default()
+                }
             }
-        },
+        }
         Err(_) => Settings::default(),
     };
     (sanitize(settings), path)
@@ -166,10 +168,7 @@ mod tests {
 
     #[test]
     fn round_trips_traditional_language_settings() {
-        for (raw, expected) in [
-            ("zh-tw", Language::ZhTw),
-            ("zh-hk", Language::ZhHk),
-        ] {
+        for (raw, expected) in [("zh-tw", Language::ZhTw), ("zh-hk", Language::ZhHk)] {
             let parsed: Settings =
                 serde_json::from_str(&format!(r#"{{"language":"{raw}"}}"#)).unwrap();
             assert_eq!(parsed.language, expected);

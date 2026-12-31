@@ -49,7 +49,11 @@ const ZH: Labels = Labels {
     shortcut: "全局快捷键",
     shortcut_unset: "未设置",
     shortcut_recording: "按下快捷键…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "需搭配 Command、Option、Ctrl 或 Shift" } else { "需搭配 Ctrl、Alt 或 Shift" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "需搭配 Command、Option、Ctrl 或 Shift"
+    } else {
+        "需搭配 Ctrl、Alt 或 Shift"
+    },
     shortcut_taken: "快捷键已被占用",
     shortcut_unsupported: "不支持该按键",
     clear: "清除",
@@ -86,7 +90,11 @@ const ZH_TW: Labels = Labels {
     shortcut: "全域快速鍵",
     shortcut_unset: "未設定",
     shortcut_recording: "請按下快速鍵…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "需搭配 Command、Option、Ctrl 或 Shift" } else { "需搭配 Ctrl、Alt 或 Shift" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "需搭配 Command、Option、Ctrl 或 Shift"
+    } else {
+        "需搭配 Ctrl、Alt 或 Shift"
+    },
     shortcut_taken: "快速鍵已被使用",
     shortcut_unsupported: "不支援此按鍵",
     clear: "清除",
@@ -123,7 +131,11 @@ const ZH_HK: Labels = Labels {
     shortcut: "全域快捷鍵",
     shortcut_unset: "未設定",
     shortcut_recording: "請按下快捷鍵…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "需搭配 Command、Option、Ctrl 或 Shift" } else { "需搭配 Ctrl、Alt 或 Shift" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "需搭配 Command、Option、Ctrl 或 Shift"
+    } else {
+        "需搭配 Ctrl、Alt 或 Shift"
+    },
     shortcut_taken: "快捷鍵已被使用",
     shortcut_unsupported: "不支援此按鍵",
     clear: "清除",
@@ -160,7 +172,11 @@ const EN: Labels = Labels {
     shortcut: "Global shortcut",
     shortcut_unset: "Not set",
     shortcut_recording: "Press shortcut…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "Add Command, Option, Ctrl, or Shift" } else { "Add Ctrl, Alt, or Shift" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "Add Command, Option, Ctrl, or Shift"
+    } else {
+        "Add Ctrl, Alt, or Shift"
+    },
     shortcut_taken: "Shortcut already in use",
     shortcut_unsupported: "Unsupported key",
     clear: "Clear",
@@ -197,7 +213,11 @@ const JA: Labels = Labels {
     shortcut: "グローバルショートカット",
     shortcut_unset: "未設定",
     shortcut_recording: "キーを押してください…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "Command、Option、Ctrl、Shift のいずれかと組み合わせてください" } else { "Ctrl、Alt、Shift のいずれかと組み合わせてください" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "Command、Option、Ctrl、Shift のいずれかと組み合わせてください"
+    } else {
+        "Ctrl、Alt、Shift のいずれかと組み合わせてください"
+    },
     shortcut_taken: "このショートカットは既に使用されています",
     shortcut_unsupported: "このキーには対応していません",
     clear: "クリア",
@@ -233,7 +253,11 @@ const KO: Labels = Labels {
     shortcut: "전역 단축키",
     shortcut_unset: "설정 안 됨",
     shortcut_recording: "단축키를 누르세요…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "Command, Option, Ctrl 또는 Shift 키를 함께 눌러야 합니다" } else { "Ctrl, Alt 또는 Shift 키를 함께 눌러야 합니다" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "Command, Option, Ctrl 또는 Shift 키를 함께 눌러야 합니다"
+    } else {
+        "Ctrl, Alt 또는 Shift 키를 함께 눌러야 합니다"
+    },
     shortcut_taken: "이미 사용 중인 단축키입니다",
     shortcut_unsupported: "지원하지 않는 키입니다",
     clear: "지우기",
@@ -269,7 +293,11 @@ const ES: Labels = Labels {
     shortcut: "Atajo de teclado global",
     shortcut_unset: "Sin asignar",
     shortcut_recording: "Presiona el atajo…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "Añade Command, Option, Ctrl o Mayús" } else { "Añade Ctrl, Alt o Mayús" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "Añade Command, Option, Ctrl o Mayús"
+    } else {
+        "Añade Ctrl, Alt o Mayús"
+    },
     shortcut_taken: "El atajo ya está en uso",
     shortcut_unsupported: "Tecla no compatible",
     clear: "Borrar",
@@ -305,7 +333,11 @@ const FR: Labels = Labels {
     shortcut: "Raccourci global",
     shortcut_unset: "Non défini",
     shortcut_recording: "Appuyez sur le raccourci…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "Ajoutez Command, Option, Ctrl ou Maj" } else { "Ajoutez Ctrl, Alt ou Maj" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "Ajoutez Command, Option, Ctrl ou Maj"
+    } else {
+        "Ajoutez Ctrl, Alt ou Maj"
+    },
     shortcut_taken: "Raccourci déjà utilisé",
     shortcut_unsupported: "Touche non prise en charge",
     clear: "Effacer",
@@ -341,7 +373,11 @@ const DE: Labels = Labels {
     shortcut: "Globales Tastenkürzel",
     shortcut_unset: "Nicht festgelegt",
     shortcut_recording: "Tastenkürzel drücken…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "Mit Command, Option, Strg oder Umschalt kombinieren" } else { "Mit Strg, Alt oder Umschalt kombinieren" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "Mit Command, Option, Strg oder Umschalt kombinieren"
+    } else {
+        "Mit Strg, Alt oder Umschalt kombinieren"
+    },
     shortcut_taken: "Tastenkürzel ist bereits belegt",
     shortcut_unsupported: "Diese Taste wird nicht unterstützt",
     clear: "Löschen",
@@ -377,7 +413,11 @@ const RU: Labels = Labels {
     shortcut: "Глобальное сочетание клавиш",
     shortcut_unset: "Не задано",
     shortcut_recording: "Нажмите сочетание…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "Добавьте Command, Option, Ctrl или Shift" } else { "Добавьте Ctrl, Alt или Shift" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "Добавьте Command, Option, Ctrl или Shift"
+    } else {
+        "Добавьте Ctrl, Alt или Shift"
+    },
     shortcut_taken: "Сочетание уже используется",
     shortcut_unsupported: "Клавиша не поддерживается",
     clear: "Очистить",
@@ -413,7 +453,11 @@ const PT: Labels = Labels {
     shortcut: "Atalho global",
     shortcut_unset: "Não definido",
     shortcut_recording: "Pressione o atalho…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "Inclua Command, Option, Ctrl ou Shift" } else { "Inclua Ctrl, Alt ou Shift" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "Inclua Command, Option, Ctrl ou Shift"
+    } else {
+        "Inclua Ctrl, Alt ou Shift"
+    },
     shortcut_taken: "Atalho já está em uso",
     shortcut_unsupported: "Tecla não suportada",
     clear: "Limpar",
@@ -449,7 +493,11 @@ const IT: Labels = Labels {
     shortcut: "Scorciatoia globale",
     shortcut_unset: "Non impostata",
     shortcut_recording: "Premi la scorciatoia…",
-    shortcut_invalid: if cfg!(target_os = "macos") { "Aggiungi Command, Option, Ctrl o Maiusc" } else { "Aggiungi Ctrl, Alt o Maiusc" },
+    shortcut_invalid: if cfg!(target_os = "macos") {
+        "Aggiungi Command, Option, Ctrl o Maiusc"
+    } else {
+        "Aggiungi Ctrl, Alt o Maiusc"
+    },
     shortcut_taken: "Scorciatoia già in uso",
     shortcut_unsupported: "Tasto non supportato",
     clear: "Rimuovi",
@@ -660,7 +708,10 @@ mod tests {
         assert_eq!(download_done(Language::En, "a.pdf", ""), "Downloaded a.pdf");
         assert_eq!(download_done(Language::En, "", ""), "Downloaded file");
         assert_eq!(download_failed(Language::Zh, ""), "下载失败：文件");
-        assert_eq!(download_failed(Language::En, "a.pdf"), "Download failed: a.pdf");
+        assert_eq!(
+            download_failed(Language::En, "a.pdf"),
+            "Download failed: a.pdf"
+        );
         assert_eq!(
             download_done(Language::En, "{folder}.pdf", "C:\\\\dir"),
             "Downloaded {folder}.pdf to C:\\\\dir"
@@ -682,15 +733,24 @@ mod tests {
                 assert!(!text.trim().is_empty(), "{language:?} {key}");
             }
             let done = download_done(language, "a.pdf", "C:\\dir");
-            assert!(done.contains("a.pdf") && done.contains("C:\\dir"), "{language:?}");
+            assert!(
+                done.contains("a.pdf") && done.contains("C:\\dir"),
+                "{language:?}"
+            );
             let done = download_done(language, "", "");
             assert!(!done.is_empty(), "{language:?}");
-            assert!(!done.contains("{name}") && !done.contains("{folder}"), "{language:?}");
+            assert!(
+                !done.contains("{name}") && !done.contains("{folder}"),
+                "{language:?}"
+            );
             let failed = download_failed(language, "a.pdf");
             assert!(failed.contains("a.pdf"), "{language:?}");
             let failed = download_failed(language, "");
             assert!(!failed.is_empty(), "{language:?}");
-            assert!(!failed.contains("{name}") && !failed.contains("{folder}"), "{language:?}");
+            assert!(
+                !failed.contains("{name}") && !failed.contains("{folder}"),
+                "{language:?}"
+            );
         }
     }
 

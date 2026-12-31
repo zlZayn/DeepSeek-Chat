@@ -32,7 +32,11 @@ enum DragStart {
     SynthesizedMouseDown,
 }
 
-fn drag_start(left_button_down: bool, current: Option<CurrentEvent>, this_window: isize) -> DragStart {
+fn drag_start(
+    left_button_down: bool,
+    current: Option<CurrentEvent>,
+    this_window: isize,
+) -> DragStart {
     if !left_button_down {
         return DragStart::Skip;
     }

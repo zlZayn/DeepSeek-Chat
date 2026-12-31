@@ -449,7 +449,12 @@ fn apply_layout(app: &AppHandle, win: &Window, height_css: f64) -> Result<(), St
         height_css,
         scale,
         work,
-        (inner_pos.x, inner_pos.y, inner_size.width, inner_size.height),
+        (
+            inner_pos.x,
+            inner_pos.y,
+            inner_size.width,
+            inner_size.height,
+        ),
         offset,
     );
     win.set_size(PhysicalSize::new(geometry.width, geometry.height))
@@ -474,8 +479,7 @@ fn compute_popover(
     let avail_w = (work.width as i32 - 2 * margin - offset_w).max(1);
     let avail_h = (work.height as i32 - 2 * margin - offset_h).max(1);
 
-    let width = ((SETTINGS_WIDTH * scale).round() as i32)
-        .clamp(1, avail_w) as u32;
+    let width = ((SETTINGS_WIDTH * scale).round() as i32).clamp(1, avail_w) as u32;
     let height = ((content_height.clamp(MIN_HEIGHT, MAX_HEIGHT) * scale).round() as i32)
         .clamp(1, avail_h) as u32;
     let outer_w = width as i32 + offset_w;

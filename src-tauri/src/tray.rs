@@ -29,13 +29,8 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     };
 
     let toggle = MenuItem::with_id(app, MENU_TOGGLE, toggle_label, true, None::<&str>)?;
-    let settings_item = MenuItem::with_id(
-        app,
-        MENU_SETTINGS,
-        labels.settings_menu,
-        true,
-        None::<&str>,
-    )?;
+    let settings_item =
+        MenuItem::with_id(app, MENU_SETTINGS, labels.settings_menu, true, None::<&str>)?;
     let pin_item = CheckMenuItem::with_id(
         app,
         MENU_PIN,

@@ -222,14 +222,22 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<Window> {
             scale_factor,
             new_inner_size,
             ..
-        } => layout_at(&event_app, *scale_factor, new_inner_size.width, new_inner_size.height),
+        } => layout_at(
+            &event_app,
+            *scale_factor,
+            new_inner_size.width,
+            new_inner_size.height,
+        ),
         _ => {}
     });
 
     let _ = win.set_always_on_top(settings.always_on_top);
     settings
         .window
-        .map_or_else(|| geometry::initial(app), |saved| geometry::clamp(app, saved))
+        .map_or_else(
+            || geometry::initial(app),
+            |saved| geometry::clamp(app, saved),
+        )
         .apply(&win);
     layout(app);
     LAST_MAXIMIZED.store(false, Ordering::SeqCst);
