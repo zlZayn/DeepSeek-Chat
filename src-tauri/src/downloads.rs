@@ -14,6 +14,7 @@ use crate::language::Language;
 use crate::settings::AppState;
 
 const MAX_PENDING_DOWNLOADS: usize = 32;
+#[cfg(any(target_os = "windows", test))]
 const MAX_SETTLED_DOWNLOADS: usize = 32;
 const MAX_COMPLETED_DOWNLOADS: usize = 16;
 const MAX_OVERLAY_QUEUE: usize = 32;
