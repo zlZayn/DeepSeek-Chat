@@ -9,6 +9,7 @@
     "build": "node scripts/build.mjs bundle",
     "check": "node scripts/build.mjs check",
     "test": "node scripts/build.mjs test",
+    "test:build": "node --test scripts/build.test.mjs",
     "check:js": "node scripts/build.mjs check-js"
   },
   "devDependencies": {
