@@ -4,7 +4,7 @@
 
 - 界面文案只在 `i18n.rs` 维护；新增文案键或语言需同步 `language.rs` 的语言元数据与 locale 映射、`i18n.rs` 的 `LanguagePack` / 标签常量，以及 `commands.rs` 的 `languages` DTO；设置页选项由后端下发，不在 HTML 硬编码语言列表；`htmlLang` 由后端下发；设置页 HTML 仅保留启动首帧中文回退。
 - 顶栏动作只经 `constants::action` 与哨兵导航暴露；唯一例外是 macOS 顶栏拖拽的应用命令 `start_window_drag`。`settings` capability 权限为空，站点（远程页面）不开放 IPC。
-- 页面缩放只经站点文档标题信号 `zoom-in` / `zoom-out` / `zoom-reset` 交给 `window.rs`（不经导航，避免 WebView2 取消导航闪回 100%）；不启用 `zoom_hotkeys_enabled`，不向站点授予缩放权限（机制见 [README.md](README.md) 与 [../../docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)）。
+- 页面缩放只经站点文档标题信号 `zoom-in` / `zoom-out` / `zoom-reset` 交给 `window.rs`（不经导航，避免旧版 WebView2 取消导航的瞬时缩放闪帧）；不启用 `zoom_hotkeys_enabled`，不向站点授予缩放权限（机制见 [README.md](README.md) 与 [../../docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md)）。
 - 主窗口状态变更必须调用 `window::sync_shell_state`；涉及置顶、显隐或最小化的变更还要调用 `tray::refresh`；切换语言时同步重建 macOS 菜单。
 - 创建 webview 按平台处理线程：Windows 主窗重建/设置 popover 走后台线程，macOS 及其他非 Windows 平台经 `run_on_main_thread` 在主线程创建；主窗启动可见时在 setup 创建，空闲回收后由 `window.rs` 重建线程先等旧窗销毁再按平台创建；新增窗口沿用这些线程分支。设置 popover 隐藏即销毁窗口与子 webview（`Window::destroy` 异步生效），下次打开重建；重开等旧窗口消失、创建中的重开请求由 `OPEN_GATE` 串行挂起补建、创建失败保留意图供下次打开重试、重开超时或主窗不可见清意图、失焦齿轮保护前置、创建中被关闭即销毁，改动生命周期需保留这些语义。
 - 主窗隐藏或最小化后由 `window.rs` 计时，空闲满 `IDLE_EVICT_AFTER` 且无对话框、录制、下载或站点活动（`activity.js` 哨兵）时销毁主窗与两个子 webview；托盘与快捷键保持在 Rust 壳中，所有唤起入口（含设置）必须按需重建主窗并等主窗可见再建 popover。空闲回收销毁最后一个窗口触发的无退出码 `ExitRequested` 须经 `keep_alive_on_reclaim` 拦截，带退出码的显式退出放行。
