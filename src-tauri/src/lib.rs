@@ -78,6 +78,7 @@ pub fn run() {
                     api.prevent_exit();
                 }
             }
+            tauri::RunEvent::Exit => window::save_geometry(app),
             #[cfg(target_os = "macos")]
             tauri::RunEvent::Reopen { .. } => window::show(app),
             _ => {}
