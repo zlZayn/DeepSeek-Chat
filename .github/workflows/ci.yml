@@ -37,6 +37,8 @@ jobs:
           components: rustfmt, clippy
       - name: Check JavaScript syntax
         run: node scripts/build.mjs check-js
+      - name: Test build script
+        run: node --test scripts/build.test.mjs
       - name: Fetch Cargo dependencies
         run: cargo fetch --locked --config net.offline=false --manifest-path src-tauri/Cargo.toml
       - name: Check Rust formatting
