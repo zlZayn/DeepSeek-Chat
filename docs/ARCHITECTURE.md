@@ -20,7 +20,7 @@
 ## 契约
 - Rust 通过 `window.__dscBoot` 向顶栏下发标题、语言、平台、动作前缀、动作名、logo 路径、文案与状态（置顶、最大化、深浅色、配色 token）。
 - 站点收到 `platform`、动作前缀、缩放信号前缀与 `openExternal` / `theme` / `activity` / `zoomIn` / `zoomOut` / `zoomReset` 动作名。
-- 除页面缩放外，顶栏与站点动作都触发 `/__dsc_action__/<name>` 哨兵导航，由各自的 `on_navigation` 拦截执行；动作名见 `constants::action`。页面缩放经站点文档标题信号（前缀 `constants::ZOOM_SIGNAL_PREFIX`）交给 `window.rs`，不触发导航，避免 WebView2 取消导航时把缩放闪回 100%。哨兵导航不进入网络；顶栏挂载后经 `shell-ready` 触发一次状态同步；唯一例外是 macOS 顶栏拖拽的应用命令。
+- 除页面缩放外，顶栏与站点动作都触发 `/__dsc_action__/<name>` 哨兵导航，由各自的 `on_navigation` 拦截执行；动作名见 `constants::action`。页面缩放经站点文档标题信号（前缀 `constants::ZOOM_SIGNAL_PREFIX`）交给 `window.rs`，不触发导航，避免旧版 WebView2 取消导航时可能出现的瞬时缩放闪帧。哨兵导航不进入网络；顶栏挂载后经 `shell-ready` 触发一次状态同步；唯一例外是 macOS 顶栏拖拽的应用命令。
 - 设置页是本地页面，通过 IPC 命令读写配置、调整尺寸与收起自身；除页面缩放外，主窗口动作只经哨兵分发。`pick_download_dir` 打开系统文件夹对话框。
 - `window.__dscShell.update` 向顶栏同步置顶、最大化、文案、语言、深浅色与配色 token。
 - 界面语言支持 12 种，顺序与代码以 `language.rs` 的 `Language::ALL` 为准，显示名与文案以 `i18n.rs` 语言包为准；默认取系统 locale 的主语言，繁体按地区与文字区分台湾/香港（`zh-Hant` 无地区时回退台湾），不支持时回退 `en`。

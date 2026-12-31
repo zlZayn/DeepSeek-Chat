@@ -31,7 +31,7 @@ cargo fetch --config 'net.offline=false' --manifest-path src-tauri/Cargo.toml
 npm run build
 ```
 
-Build options, signing, CI, and release details → [AGENTS.md](AGENTS.md).
+Maintainer build, signing, CI, and release notes → [AGENTS.md](AGENTS.md).
 
 ## License
 

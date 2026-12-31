@@ -5,7 +5,7 @@
   if (!zoomSignal || !actions || !actions.zoomIn || !actions.zoomOut || !actions.zoomReset) return;
 
   const isMac = boot.platform === 'macos';
-  // Canceled navigations reset WebView2 zoom, so signal via document.title instead.
+  // Canceled navigations can flash WebView2 zoom on older runtimes; signal via document.title.
   let zoomSeq = 0;
   let restoreTitle = document.title;
   let restoreTimer = 0;
