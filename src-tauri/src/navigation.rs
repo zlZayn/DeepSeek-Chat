@@ -178,6 +178,23 @@ mod tests {
     }
 
     #[test]
+    fn parses_all_theme_tokens() {
+        let url = Url::parse(
+            "http://tauri.localhost/__dsc_action__/theme?mode=dark&bg=%231&fg=%232&icon=%233&border=%234&hover=%235&accent=%236&brand=%237",
+        )
+        .unwrap();
+        let (dark, tokens) = parse_theme(&url);
+        assert!(dark);
+        assert_eq!(tokens.bg.as_deref(), Some("#1"));
+        assert_eq!(tokens.fg.as_deref(), Some("#2"));
+        assert_eq!(tokens.icon.as_deref(), Some("#3"));
+        assert_eq!(tokens.border.as_deref(), Some("#4"));
+        assert_eq!(tokens.hover.as_deref(), Some("#5"));
+        assert_eq!(tokens.accent.as_deref(), Some("#6"));
+        assert_eq!(tokens.brand.as_deref(), Some("#7"));
+    }
+
+    #[test]
     fn parses_site_activity() {
         let busy = Url::parse("http://tauri.localhost/__dsc_action__/activity?busy=1").unwrap();
         let idle = Url::parse("http://tauri.localhost/__dsc_action__/activity?busy=0").unwrap();

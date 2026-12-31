@@ -24,7 +24,7 @@
 - 文档改动后跑 skill 的 `check-markdown-links.py` 与 `check-line-endings.py`。
 
 ## 验证快照
-- Rust 格式检查、Clippy 与 42 项单元测试通过；脚本语法与构建脚本单测通过。
+- Rust 格式检查、Clippy 与 46 项单元测试通过；脚本语法与构建脚本单测通过。
 
 ## 待办
 - [ ] 实机回归（Windows）：双 webview、设置 popover 居中/工作区收缩、下载（右下角提示/回退/同名去重/文件夹选择）、托盘置顶与最小化状态、语言菜单与滚动条、主窗空闲回收后托盘/快捷键重建。
