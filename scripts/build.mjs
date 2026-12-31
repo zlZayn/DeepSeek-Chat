@@ -256,7 +256,7 @@ const TASKS = new Map([
     'test',
     () => {
       assertCargo();
-      run('cargo', ['test', '--lib', '--manifest-path', manifest], { label: 'cargo test' });
+      run('cargo', ['test', '--manifest-path', manifest], { label: 'cargo test' });
     },
   ],
   [

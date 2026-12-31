@@ -3,4 +3,4 @@ offline = true
 
 [alias]
 check-core = "check --manifest-path src-tauri/Cargo.toml"
-test-core = "test --lib --manifest-path src-tauri/Cargo.toml"
+test-core = "test --manifest-path src-tauri/Cargo.toml"

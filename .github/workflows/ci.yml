@@ -33,9 +33,15 @@ jobs:
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
       - name: Check JavaScript syntax
         run: node scripts/build.mjs check-js
       - name: Fetch Cargo dependencies
         run: cargo fetch --locked --config net.offline=false --manifest-path src-tauri/Cargo.toml
-      - name: Rust unit tests
-        run: cargo test --locked --lib --manifest-path src-tauri/Cargo.toml
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - name: Lint Rust
+        run: cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
+      - name: Test Rust
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
