@@ -390,7 +390,7 @@ pub fn hide(app: &AppHandle) {
     };
     save_geometry(app);
     if let Err(err) = win.hide() {
-        eprintln!("failed to hide main window: {err}");
+        crate::diag::error(format!("failed to hide main window: {err}"));
     } else {
         mark_hidden();
     }
@@ -407,7 +407,7 @@ pub fn save_geometry(app: &AppHandle) {
             .state::<AppState>()
             .update(|settings| settings.window = Some(saved))
         {
-            eprintln!("failed to persist window geometry: {err}");
+            crate::diag::error(format!("failed to persist window geometry: {err}"));
         }
     }
 }
@@ -497,7 +497,7 @@ fn creation_worker(app: AppHandle) {
             break;
         }
         if Instant::now() >= deadline {
-            eprintln!("main window was not destroyed in time; reopen skipped");
+            crate::diag::error("main window was not destroyed in time; reopen skipped");
             let mut st = main_state();
             st.creating = false;
             st.focus_on_show = false;
@@ -531,7 +531,7 @@ fn creation_worker(app: AppHandle) {
             tray::refresh(&app);
         }
         Err(err) => {
-            eprintln!("failed to create main window: {err}");
+            crate::diag::error(format!("failed to create main window: {err}"));
             let has_partial = main_window(&app).is_some();
             {
                 let mut st = main_state();
@@ -558,7 +558,7 @@ fn destroy_partial_main(app: &AppHandle) {
     };
     RECLAIM_EXIT_GUARD.store(true, Ordering::SeqCst);
     if let Err(err) = win.destroy() {
-        eprintln!("failed to destroy incomplete main window: {err}");
+        crate::diag::error(format!("failed to destroy incomplete main window: {err}"));
         RECLAIM_EXIT_GUARD.store(false, Ordering::SeqCst);
         let mut st = main_state();
         st.destroying = false;
@@ -694,7 +694,7 @@ fn reclaim_main(app: &AppHandle) {
     };
     RECLAIM_EXIT_GUARD.store(true, Ordering::SeqCst);
     if let Err(err) = win.destroy() {
-        eprintln!("failed to destroy idle main window: {err}");
+        crate::diag::error(format!("failed to destroy idle main window: {err}"));
         RECLAIM_EXIT_GUARD.store(false, Ordering::SeqCst);
         let mut st = main_state();
         st.destroying = false;
@@ -737,7 +737,7 @@ pub fn toggle_pin(app: &AppHandle) {
         .state::<AppState>()
         .update(|settings| settings.always_on_top = next)
     {
-        eprintln!("failed to toggle always-on-top: {err}");
+        crate::diag::error(format!("failed to toggle always-on-top: {err}"));
         return;
     }
     set_always_on_top(app, next);
@@ -764,7 +764,7 @@ pub fn minimize(app: &AppHandle) {
     if let Some(win) = main_window(app) {
         save_geometry(app);
         if let Err(err) = win.minimize() {
-            eprintln!("failed to minimize main window: {err}");
+            crate::diag::error(format!("failed to minimize main window: {err}"));
         } else {
             mark_hidden();
         }

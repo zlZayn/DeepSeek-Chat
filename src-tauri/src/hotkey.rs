@@ -46,7 +46,7 @@ pub fn validate(accelerator: &str) -> Result<(), Error> {
 fn register_os(app: &AppHandle, accelerator: &str) -> Result<(), Error> {
     validate(accelerator)?;
     app.global_shortcut().register(accelerator).map_err(|err| {
-        eprintln!("failed to register shortcut {accelerator}: {err}");
+        crate::diag::error(format!("failed to register shortcut {accelerator}: {err}"));
         Error::Unavailable
     })
 }

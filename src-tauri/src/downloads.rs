@@ -107,10 +107,10 @@ pub fn handle_event(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
             }
             if success {
                 if let Some(path) = path.as_ref() {
-                    eprintln!("downloaded: {}", path.display());
+                    crate::diag::info(format!("downloaded: {}", path.display()));
                 }
             } else {
-                eprintln!("download failed: {url}");
+                crate::diag::error(format!("download failed: {url}"));
             }
             true
         }

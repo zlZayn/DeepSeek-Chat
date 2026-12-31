@@ -154,7 +154,7 @@ fn reopen_after_destroy(app: &AppHandle) {
             std::thread::sleep(Duration::from_millis(10));
         }
         if handle.get_window(SETTINGS_WINDOW).is_some() {
-            eprintln!("settings window was not destroyed in time; reopen skipped");
+            crate::diag::error("settings window was not destroyed in time; reopen skipped");
             dismiss();
             return;
         }
@@ -190,7 +190,7 @@ fn spawn_create_worker(app: &AppHandle) {
     let handle = app.clone();
     std::thread::spawn(move || {
         if !window::wait_until_visible(&handle, POPOVER_MAIN_WAIT_MS) {
-            eprintln!("failed to open settings window: main window unavailable");
+            crate::diag::error("failed to open settings window: main window unavailable");
             finish_opening(&handle);
             return;
         }
@@ -204,7 +204,9 @@ fn spawn_create_worker(app: &AppHandle) {
             // macOS can only create windows on the main thread.
             let target = handle.clone();
             if let Err(err) = handle.run_on_main_thread(move || create_if_wanted(&target)) {
-                eprintln!("failed to schedule settings window creation: {err}");
+                crate::diag::error(format!(
+                    "failed to schedule settings window creation: {err}"
+                ));
                 finish_opening(&handle);
             }
         }
@@ -217,7 +219,7 @@ fn create_if_wanted(handle: &AppHandle) {
             Ok(()) => {
                 if handle.get_window(SETTINGS_WINDOW).is_none() {
                     // The main window was unavailable, so nothing was built.
-                    eprintln!("failed to open settings window: main window unavailable");
+                    crate::diag::error("failed to open settings window: main window unavailable");
                 } else if WANTED.load(Ordering::SeqCst) {
                     spawn_reveal_fallback(handle.clone(), REVEAL_GENERATION.load(Ordering::SeqCst));
                 } else {
@@ -226,7 +228,7 @@ fn create_if_wanted(handle: &AppHandle) {
                 }
             }
             Err(err) => {
-                eprintln!("failed to open settings window: {err}");
+                crate::diag::error(format!("failed to open settings window: {err}"));
                 destroy(handle);
             }
         }
@@ -290,11 +292,15 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
 /// must marshal the recording cleanup there.
 fn clear_recording_on_main(app: &AppHandle) {
     let handle = app.clone();
-    let _ = app.run_on_main_thread(move || {
+    if let Err(err) = app.run_on_main_thread(move || {
         crate::hotkey::set_recording(&handle, false);
         #[cfg(target_os = "macos")]
         crate::macos_menu::ensure_installed(&handle);
-    });
+    }) {
+        crate::diag::error(format!(
+            "failed to schedule shortcut recording cleanup: {err}"
+        ));
+    }
 }
 
 /// Withdraw the popover when the main window hides or minimizes.
@@ -338,7 +344,7 @@ fn destroy(app: &AppHandle) {
     PRESENTED.store(false, Ordering::SeqCst);
     if let Some(win) = app.get_window(SETTINGS_WINDOW) {
         if let Err(err) = win.destroy() {
-            eprintln!("failed to destroy settings window: {err}");
+            crate::diag::error(format!("failed to destroy settings window: {err}"));
         }
     }
 }

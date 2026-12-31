@@ -93,7 +93,7 @@ pub fn set_hotkey(
         .map_err(|err| err.code().to_string())?;
     if let Err(err) = state.update(|settings| settings.hotkey = next.clone()) {
         if let Err(rollback) = hotkey::replace(&app, next.as_deref(), previous.as_deref()) {
-            eprintln!("failed to roll back shortcut: {}", rollback.code());
+            crate::diag::error(format!("failed to roll back shortcut: {}", rollback.code()));
         }
         return Err(err);
     }
@@ -119,7 +119,7 @@ pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
                     manager.enable()
                 };
                 if let Err(rollback) = rollback {
-                    eprintln!("failed to roll back autostart: {rollback}");
+                    crate::diag::error(format!("failed to roll back autostart: {rollback}"));
                 }
                 tray::refresh(app);
                 return Err(err);
@@ -156,7 +156,7 @@ pub fn set_language(
     window::sync_shell_state(&app);
     #[cfg(target_os = "macos")]
     if let Err(err) = crate::macos_menu::install(&app) {
-        eprintln!("failed to refresh macOS menu: {err}");
+        crate::diag::error(format!("failed to refresh macOS menu: {err}"));
     }
     Ok(dto(&app, &state))
 }
@@ -173,7 +173,7 @@ pub fn set_url(
     state.update(|settings| settings.url = cleaned)?;
     if let Err(err) = window::navigate(&app, parsed) {
         if let Err(rollback) = state.update(|settings| settings.url = previous) {
-            eprintln!("failed to roll back URL setting: {rollback}");
+            crate::diag::error(format!("failed to roll back URL setting: {rollback}"));
         }
         return Err(err.to_string());
     }
@@ -253,12 +253,12 @@ pub fn reset_settings(app: AppHandle, state: State<'_, AppState>) -> Result<Sett
 
     hotkey::unregister(&app, previous_hotkey.as_deref());
     if let Err(err) = app.autolaunch().disable() {
-        eprintln!("failed to disable autostart: {err}");
+        crate::diag::error(format!("failed to disable autostart: {err}"));
     }
     window::set_always_on_top(&app, false);
     window::sync_shell_state(&app);
     if let Err(err) = window::navigate(&app, url) {
-        eprintln!("failed to navigate after reset: {err}");
+        crate::diag::error(format!("failed to navigate after reset: {err}"));
     }
     tray::refresh(&app);
     Ok(dto(&app, &state))

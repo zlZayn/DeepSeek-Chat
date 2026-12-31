@@ -67,7 +67,7 @@ impl AppState {
         let mut next = guard.clone();
         f(&mut next);
         if let Err(err) = save_to(&self.path, &next) {
-            eprintln!("failed to save settings: {err}");
+            crate::diag::error(format!("failed to save settings: {err}"));
             return Err("save_failed".to_string());
         }
         *guard = next;
@@ -126,13 +126,26 @@ pub fn load_settings(app: &AppHandle) -> (Settings, PathBuf) {
         Ok(contents) => {
             match serde_json::from_str::<Settings>(contents.trim_start_matches('\u{feff}')) {
                 Ok(parsed) => parsed,
-                Err(_) => {
-                    let _ = fs::copy(&path, path.with_extension("json.bak"));
+                Err(err) => {
+                    crate::diag::error(format!(
+                        "failed to parse settings {}: {err}",
+                        path.display()
+                    ));
+                    if let Err(copy_err) = fs::copy(&path, path.with_extension("json.bak")) {
+                        crate::diag::error(format!(
+                            "failed to back up settings {}: {copy_err}",
+                            path.display()
+                        ));
+                    }
                     Settings::default()
                 }
             }
         }
-        Err(_) => Settings::default(),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Settings::default(),
+        Err(err) => {
+            crate::diag::error(format!("failed to read settings {}: {err}", path.display()));
+            Settings::default()
+        }
     };
     (sanitize(settings), path)
 }
