@@ -11,8 +11,8 @@ use tauri::{
 use url::Url;
 
 use crate::constants::{
-    APP_NAME, DEFAULT_HEIGHT, DEFAULT_WIDTH, MAIN_WINDOW, MIN_HEIGHT, MIN_WIDTH, SITE_WEBVIEW,
-    TITLEBAR_PAGE, TITLEBAR_WEBVIEW, TOP_BAR_HEIGHT,
+    action, APP_NAME, DEFAULT_HEIGHT, DEFAULT_WIDTH, MAIN_WINDOW, MIN_HEIGHT, MIN_WIDTH,
+    SITE_WEBVIEW, TITLEBAR_PAGE, TITLEBAR_WEBVIEW, TOP_BAR_HEIGHT, ZOOM_SIGNAL_PREFIX,
 };
 use crate::settings::{default_url, validate_url, AppState, WindowGeometry};
 use crate::{geometry, injected, navigation, settings_window, tray};
@@ -170,6 +170,18 @@ fn build_main_window(app: &AppHandle) -> tauri::Result<Window> {
                 NewWindowResponse::Deny
             })
             .on_download(move |_, event| crate::downloads::handle_event(&download_app, event))
+            .on_document_title_changed(|webview, title| {
+                let Some(name) = zoom_signal_action(&title) else {
+                    return;
+                };
+                let app = webview.app_handle();
+                match name {
+                    action::ZOOM_IN => zoom_in(app),
+                    action::ZOOM_OUT => zoom_out(app),
+                    action::ZOOM_RESET => zoom_reset(app),
+                    _ => {}
+                }
+            })
             .on_page_load(|webview, payload| {
                 if matches!(payload.event(), PageLoadEvent::Started) {
                     SITE_BUSY.store(false, Ordering::SeqCst);
@@ -797,6 +809,12 @@ fn set_zoom(app: &AppHandle, level: f64) {
     apply_zoom(app);
 }
 
+fn zoom_signal_action(title: &str) -> Option<&str> {
+    let rest = title.strip_prefix(ZOOM_SIGNAL_PREFIX)?;
+    let (action, _seq) = rest.split_once(':')?;
+    Some(action)
+}
+
 fn apply_zoom(app: &AppHandle) {
     let level = ZOOM_LEVEL.lock().map(|zoom| *zoom).unwrap_or(1.0);
     if let Some(site) = app.get_webview(SITE_WEBVIEW) {
@@ -886,5 +904,19 @@ mod tests {
         assert!(keeps_alive_on_exit_request(None, true));
         assert!(!keeps_alive_on_exit_request(None, false));
         assert!(!keeps_alive_on_exit_request(Some(0), true));
+    }
+
+    #[test]
+    fn parses_zoom_signal_title() {
+        assert_eq!(
+            zoom_signal_action("__dsc_zoom__:zoom-in:3"),
+            Some(action::ZOOM_IN)
+        );
+        assert_eq!(
+            zoom_signal_action("__dsc_zoom__:zoom-reset:1"),
+            Some(action::ZOOM_RESET)
+        );
+        assert_eq!(zoom_signal_action("__dsc_zoom__:zoom-in"), None);
+        assert_eq!(zoom_signal_action("DeepSeek - Into the Unknown"), None);
     }
 }

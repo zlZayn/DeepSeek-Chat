@@ -5,8 +5,8 @@
 - 界面文案只在 `src-tauri/src/i18n.rs` 维护（12 种语言、按平台区分的提示）；语言元数据、顺序与 locale 解析归 `src-tauri/src/language.rs`，设置页选项由后端 `languages` DTO 下发；`htmlLang` 来自后端；设置页 HTML 仅保留语言模板与启动首帧中文回退；快捷键提示按平台区分 `Command`/`Option` 或 `Ctrl`/`Alt`。
 - 版本号只维护在 `src-tauri/Cargo.toml`，遵循 SemVer。
 - 深浅色以目标网站为唯一来源；顶栏与设置 popover 自动跟随，不新增主题设置项。
-- 站点不授予任何 Tauri 权限；`settings` capability 权限为空。主窗口动作只经哨兵导航，唯一例外是 macOS 顶栏拖拽的本地应用命令 `start_window_drag`。
-- 页面缩放只经哨兵 `zoom-in` / `zoom-out` / `zoom-reset`，不启用 `zoom_hotkeys_enabled`，不向站点授予缩放权限。
+- 站点不授予任何 Tauri 权限；`settings` capability 权限为空。主窗口动作只经哨兵导航，唯一例外是 macOS 顶栏拖拽的本地应用命令 `start_window_drag` 与页面缩放文档标题信号。
+- 页面缩放只经站点文档标题信号 `zoom-in` / `zoom-out` / `zoom-reset`（不经导航，避免 WebView2 取消导航闪回 100%），不启用 `zoom_hotkeys_enabled`，不向站点授予缩放权限。
 - 下载经 Tauri `on_download` 接管，设置页可用系统文件夹对话框选择下载目录；规则与边界见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 - 提交信息按 `type(scope): summary`，例如 `docs(readme): add disclaimer`。
 
@@ -24,7 +24,7 @@
 - 文档改动后跑 skill 的 `check-markdown-links.py` 与 `check-line-endings.py`。
 
 ## 验证快照
-- Rust 单元测试 41 项通过；脚本语法检查通过。
+- Rust 单元测试 42 项通过；脚本语法检查通过。
 
 ## 待办
 - [ ] 实机回归（Windows）：双 webview、设置 popover 居中/工作区收缩、下载（右下角提示/回退/同名去重/文件夹选择）、托盘置顶与最小化状态、语言菜单与滚动条、主窗空闲回收后托盘/快捷键重建。
@@ -33,6 +33,7 @@
 
 ## 活跃坑
 - Cargo 默认离线（`.cargo/config.toml`）；拉取依赖用 `cargo fetch --config 'net.offline=false' --manifest-path src-tauri/Cargo.toml`。target 缓存是增量编译的关键，勿删；`exe` 与 `bundle` 使用不同 release profile，日常用 `check` / `test` / `dev`，发版才跑 `bundle`。
+- WebView2 取消导航会把页面缩放重置为 100%；页面缩放必须走文档标题信号，勿改回哨兵导航。
 - 设置 popover 的位置与高度由页面测量和主窗几何共同决定，改布局后按前端与后端手册的验证项实机检查自适应、居中与工作区收缩。
 - 设置 popover 隐藏即销毁窗口与 WebView，下次打开重建（`settings_window.rs`）；改其生命周期需保留失焦齿轮保护、异步销毁重开等待与 `DialogGuard` 延后隐藏语义，并按手册实机检查收起/重开、录制中关闭与设置保留。
 - 主窗隐藏/最小化满 `IDLE_EVICT_AFTER` 且空闲时销毁窗口与双 WebView（`window.rs`），托盘与快捷键保留；唤起入口按需重建，空闲回收销毁最后一个窗口触发的无退出码 `ExitRequested` 经 `keep_alive_on_reclaim` 拦截，回收避让下载、对话框、录制与站点活动（`activity.js` 哨兵）。实机验证可临时缩短阈值。

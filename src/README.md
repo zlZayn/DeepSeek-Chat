@@ -6,11 +6,11 @@
 ## 目录索引
 - `titlebar/`：本地顶栏页面（`index.html`、`titlebar.css`、`titlebar.js`、`icons.js`）。启动数据 `__dscBoot` 含 `lang`/`platform`；状态与语言经 `__dscShell.update` 同步；动作走哨兵，macOS 拖拽调用应用命令 `start_window_drag`。配色由站点 token 映射为 `--dsc-*` 变量，缺失时回退 `titlebar.css` 内置深浅色（`--dsc-brand` 对应 deepseek-500/400）。
 - `settings/`：设置 popover 页面、设计令牌（`tokens.css`）、样式与交互脚本。设置项含快捷键、开机自启、界面语言、目标网址、下载位置与恢复默认；下载位置支持文本输入、系统文件夹选择按钮与重置。语言触发器沿用本机 DSH 的 LanguageRow 规格，菜单为自绘下拉（选项由 `get_settings` 的 `languages` 动态渲染：12 种原生名称、顺序与 `lang`，键盘导航）；正文与菜单滚动条使用隐藏原生条的 overlay（正文 l1、菜单 l2）。`get_settings` 的 DTO 下发文案、`htmlLang`、`languages` 与 `platform`；`platform` 决定 `Command`/`Option` 录制与 `⌘⌃⌥⇧` 显示，HTML 仅保留语言模板与启动首帧中文回退。popover 收起/失焦即销毁，重开为全新实例；窗口失焦时提交仍在编辑的 URL / 下载位置输入，页面不再提供隐藏态刷新钩子。
-- `inject/`：注入 `site` webview 的脚本，由 `src-tauri/src/injected.rs` 内联注入，启动数据含 `platform` 与缩放/活动动作名：
+- `inject/`：注入 `site` webview 的脚本，由 `src-tauri/src/injected.rs` 内联注入，启动数据含 `platform`、缩放信号前缀与缩放/活动动作名：
   - `links.js`：外链与 `_blank` 拦截。
   - `focus.js`：聚焦最靠下的可见输入框。
   - `download.js`：右下角下载完成/失败提示（入口 `window.__dscDownloadNotice`）。
-  - `zoom.js`：`Cmd/Ctrl` + `+`/`-`/`0`、`Ctrl`+滚轮与触控板捏合手势触发 `zoom-in` / `zoom-out` / `zoom-reset` 哨兵。
+  - `zoom.js`：`Cmd/Ctrl` + `+`/`-`/`0`、`Ctrl`+滚轮与触控板捏合手势经文档标题信号触发 `zoom-in` / `zoom-out` / `zoom-reset`（不经导航）。
   - `theme.js`：读取 `--dsw-alias-*`，`bg` 缺失时回退 `body` 背景色，上报深浅色与配色。
   - `activity.js`：监听页面 DOM 变化，每 1.5s 检查（`QUIET_MS` 静默窗口内或本轮有 DOM 变动即忙碌），经 `activity?busy=1|0` 哨兵上报，供 Rust 空闲回收避让仍在生成的内容。
 - `assets/logo.svg`：品牌鲸鱼标，仅作顶栏 logo 的 path 来源（`injected.rs` 提取）；打包图标在 `src-tauri/icons/`。
@@ -22,7 +22,7 @@
 - 改顶栏动作或平台布局 → 同步 `src-tauri/src/constants.rs`、`navigation.rs`、`injected.rs`、`window.rs`、`window_drag.rs`、`titlebar/titlebar.js` 与 `titlebar/titlebar.css`；macOS 重点检查交通灯按钮布局、拖拽与双击最大化。
 - 改主题或配色 → 改 `inject/theme.js` 时同步 `src-tauri/src/navigation.rs`、`window.rs`、`settings_window.rs`、`injected.rs`、`titlebar/titlebar.js` 与 `titlebar/titlebar.css`；只改回退色值同步 `titlebar/titlebar.css` 与 `settings/tokens.css`。
 - 改下载行为、位置选择或提示 → 同步 `src-tauri/src/window.rs`、`downloads.rs`、`commands.rs`、`i18n.rs`、`inject/download.js`、`settings/index.html` 与 `settings/settings.js`；系统文件夹对话框的 Rust 侧沿用 `commands::pick_download_dir` 与 `settings_window::DialogGuard`。
-- 改页面缩放或快捷键 → 同步 `src-tauri/src/window.rs`、`navigation.rs`、`injected.rs`、`i18n.rs`、`hotkey.rs`、`inject/zoom.js` 与 `settings/settings.js`；缩放规则以 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) 为准。
+- 改页面缩放或快捷键 → 同步 `src-tauri/src/window.rs`、`constants.rs`、`injected.rs`、`i18n.rs`、`hotkey.rs`、`inject/zoom.js` 与 `settings/settings.js`；缩放规则以 [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) 为准。
 
 ## 改后验证
 - 脚本或布局改动：运行 `node scripts/build.mjs check-js`；实机检查 `fit_settings_window` 自适应高度、popover 居中与工作区收缩、主题跟随、交通灯按钮、拖拽与双击最大化。

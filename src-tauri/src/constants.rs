@@ -20,6 +20,7 @@ pub const SETTINGS_WIDTH: f64 = 480.0;
 pub const SETTINGS_HEIGHT: f64 = 590.0;
 
 pub const ACTION_PREFIX: &str = "/__dsc_action__/";
+pub const ZOOM_SIGNAL_PREFIX: &str = "__dsc_zoom__:";
 
 #[cfg(target_os = "macos")]
 pub const MAC_MENU_SETTINGS: &str = "mac-open-settings";

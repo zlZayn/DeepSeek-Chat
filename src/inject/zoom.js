@@ -1,13 +1,22 @@
 (() => {
   const boot = window.__dscBoot;
   if (!boot || window.top !== window) return;
-  const { actionBase, actions } = boot;
-  if (!actions || !actions.zoomIn || !actions.zoomOut || !actions.zoomReset) return;
+  const { zoomSignal, actions } = boot;
+  if (!zoomSignal || !actions || !actions.zoomIn || !actions.zoomOut || !actions.zoomReset) return;
 
-  const base = window.location.origin + actionBase;
   const isMac = boot.platform === 'macos';
+  // Canceled navigations reset WebView2 zoom, so signal via document.title instead.
+  let zoomSeq = 0;
+  let restoreTitle = document.title;
+  let restoreTimer = 0;
   const go = (name) => {
-    window.location.href = base + actions[name];
+    if (!document.title.startsWith(zoomSignal)) restoreTitle = document.title;
+    const id = ++zoomSeq;
+    document.title = zoomSignal + actions[name] + ':' + id;
+    clearTimeout(restoreTimer);
+    restoreTimer = setTimeout(() => {
+      if (id === zoomSeq && document.title.startsWith(zoomSignal)) document.title = restoreTitle;
+    }, 16);
   };
 
   function keyAction(event) {

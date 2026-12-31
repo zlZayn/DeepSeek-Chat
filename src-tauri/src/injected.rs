@@ -1,15 +1,16 @@
 use serde_json::{json, Value};
 
-use crate::constants::{action, APP_NAME, ACTION_PREFIX};
+use crate::constants::{action, APP_NAME, ACTION_PREFIX, ZOOM_SIGNAL_PREFIX};
 use crate::i18n;
 use crate::language::Language;
 use crate::window::ThemeTokens;
 
-/// Scripts injected into the site webview: sentinel protocol, focus, downloads, zoom, theme and activity.
+/// Scripts injected into the site webview: sentinel protocol, focus, downloads, zoom signal, theme and activity.
 pub fn site_script() -> String {
     let boot = json!({
         "platform": std::env::consts::OS,
         "actionBase": ACTION_PREFIX,
+        "zoomSignal": ZOOM_SIGNAL_PREFIX,
         "actions": {
             "openExternal": action::OPEN_EXTERNAL,
             "theme": action::THEME,
@@ -119,6 +120,7 @@ mod tests {
         assert!(script.contains("window.__dscBoot"));
         assert!(script.contains("\"openExternal\":\"open-external\""));
         assert!(script.contains("\"zoomIn\":\"zoom-in\""));
+        assert!(script.contains("\"zoomSignal\":\"__dsc_zoom__:\""));
         assert!(script.contains("\"activity\":\"activity\""));
         assert!(script.contains("\"platform\":\""));
         assert!(script.contains("window.__dscFocusComposer"));
