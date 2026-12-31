@@ -91,7 +91,12 @@ pub fn set_hotkey(
     let previous = state.snapshot().hotkey;
     hotkey::replace(&app, previous.as_deref(), next.as_deref())
         .map_err(|err| err.code().to_string())?;
-    state.update(|settings| settings.hotkey = next);
+    if let Err(err) = state.update(|settings| settings.hotkey = next.clone()) {
+        if let Err(rollback) = hotkey::replace(&app, next.as_deref(), previous.as_deref()) {
+            eprintln!("failed to roll back shortcut: {}", rollback.code());
+        }
+        return Err(err);
+    }
     Ok(dto(&app, &state))
 }
 
@@ -104,8 +109,21 @@ pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
     };
     match result {
         Ok(()) => {
-            app.state::<AppState>()
-                .update(|settings| settings.autostart = enabled);
+            if let Err(err) = app
+                .state::<AppState>()
+                .update(|settings| settings.autostart = enabled)
+            {
+                let rollback = if enabled {
+                    manager.disable()
+                } else {
+                    manager.enable()
+                };
+                if let Err(rollback) = rollback {
+                    eprintln!("failed to roll back autostart: {rollback}");
+                }
+                tray::refresh(app);
+                return Err(err);
+            }
             tray::refresh(app);
             Ok(())
         }
@@ -133,7 +151,7 @@ pub fn set_language(
     language: String,
 ) -> Result<SettingsDto, String> {
     let language = Language::parse(&language).ok_or_else(|| ERR_INVALID_LANGUAGE.to_string())?;
-    state.update(|settings| settings.language = language);
+    state.update(|settings| settings.language = language)?;
     tray::refresh(&app);
     window::sync_shell_state(&app);
     #[cfg(target_os = "macos")]
@@ -151,8 +169,14 @@ pub fn set_url(
 ) -> Result<SettingsDto, String> {
     let cleaned = clean_url(&url);
     let parsed = validate_url(&cleaned).map_err(|_| ERR_INVALID_URL.to_string())?;
-    state.update(|settings| settings.url = cleaned);
-    window::navigate(&app, parsed).map_err(|err| err.to_string())?;
+    let previous = state.snapshot().url;
+    state.update(|settings| settings.url = cleaned)?;
+    if let Err(err) = window::navigate(&app, parsed) {
+        if let Err(rollback) = state.update(|settings| settings.url = previous) {
+            eprintln!("failed to roll back URL setting: {rollback}");
+        }
+        return Err(err.to_string());
+    }
     Ok(dto(&app, &state))
 }
 
@@ -174,7 +198,7 @@ pub async fn set_download_dir(
         ),
         None => None,
     };
-    state.update(|settings| settings.download_dir = value);
+    state.update(|settings| settings.download_dir = value)?;
     Ok(dto(&app, &state))
 }
 
@@ -216,9 +240,7 @@ pub fn set_shortcut_recording(app: AppHandle, active: bool) {
 
 #[tauri::command]
 pub fn reset_settings(app: AppHandle, state: State<'_, AppState>) -> Result<SettingsDto, String> {
-    hotkey::unregister(&app, state.snapshot().hotkey.as_deref());
-    let _ = app.autolaunch().disable();
-
+    let previous_hotkey = state.snapshot().hotkey;
     let url = default_url();
     let url_string = url.to_string();
     state.update(|settings| {
@@ -227,11 +249,17 @@ pub fn reset_settings(app: AppHandle, state: State<'_, AppState>) -> Result<Sett
         settings.autostart = false;
         settings.always_on_top = false;
         settings.download_dir = None;
-    });
+    })?;
 
+    hotkey::unregister(&app, previous_hotkey.as_deref());
+    if let Err(err) = app.autolaunch().disable() {
+        eprintln!("failed to disable autostart: {err}");
+    }
     window::set_always_on_top(&app, false);
     window::sync_shell_state(&app);
-    let _ = window::navigate(&app, url);
+    if let Err(err) = window::navigate(&app, url) {
+        eprintln!("failed to navigate after reset: {err}");
+    }
     tray::refresh(&app);
     Ok(dto(&app, &state))
 }

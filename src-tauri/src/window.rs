@@ -404,8 +404,12 @@ pub fn save_geometry(app: &AppHandle) {
     };
     let saved = capture_geometry(&win).or_else(cached_geometry);
     if let Some(saved) = saved {
-        app.state::<AppState>()
-            .update(|settings| settings.window = Some(saved));
+        if let Err(err) = app
+            .state::<AppState>()
+            .update(|settings| settings.window = Some(saved))
+        {
+            eprintln!("failed to persist window geometry: {err}");
+        }
     }
 }
 
@@ -730,8 +734,13 @@ pub fn set_always_on_top(app: &AppHandle, enabled: bool) {
 
 pub fn toggle_pin(app: &AppHandle) {
     let next = !app.state::<AppState>().snapshot().always_on_top;
-    app.state::<AppState>()
-        .update(|settings| settings.always_on_top = next);
+    if let Err(err) = app
+        .state::<AppState>()
+        .update(|settings| settings.always_on_top = next)
+    {
+        eprintln!("failed to toggle always-on-top: {err}");
+        return;
+    }
     set_always_on_top(app, next);
     sync_shell_state(app);
     tray::refresh(app);
