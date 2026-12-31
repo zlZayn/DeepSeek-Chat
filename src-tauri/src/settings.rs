@@ -62,12 +62,16 @@ impl AppState {
         self.lock().clone()
     }
 
-    pub fn update<F: FnOnce(&mut Settings)>(&self, f: F) {
+    pub fn update<F: FnOnce(&mut Settings)>(&self, f: F) -> Result<(), String> {
         let mut guard = self.lock();
-        f(&mut guard);
-        if let Err(err) = save_to(&self.path, &guard) {
+        let mut next = guard.clone();
+        f(&mut next);
+        if let Err(err) = save_to(&self.path, &next) {
             eprintln!("failed to save settings: {err}");
+            return Err("save_failed".to_string());
         }
+        *guard = next;
+        Ok(())
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Settings> {
@@ -137,7 +141,8 @@ pub fn save_to(path: &Path, settings: &Settings) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let json = serde_json::to_string_pretty(settings).unwrap_or_else(|_| "{}".to_string());
+    let json = serde_json::to_string_pretty(settings)
+        .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, json)?;
     fs::rename(&tmp, path)?;
@@ -147,6 +152,21 @@ pub fn save_to(path: &Path, settings: &Settings) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir(label: &str) -> PathBuf {
+        let mut dir = std::env::temp_dir();
+        dir.push(format!(
+            "dsc-settings-{label}-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).expect("temp dir");
+        dir
+    }
 
     #[test]
     fn validates_urls() {
@@ -222,5 +242,40 @@ mod tests {
             ..Settings::default()
         });
         assert_eq!(kept.download_dir.as_deref(), Some(absolute.as_str()));
+    }
+
+    #[test]
+    fn update_persists_settings() {
+        let dir = temp_dir("update");
+        let path = dir.join("settings.json");
+        let state = AppState::new(Settings::default(), path.clone());
+
+        state
+            .update(|settings| settings.url = "https://example.com/chat".to_string())
+            .unwrap();
+
+        assert_eq!(state.snapshot().url, "https://example.com/chat");
+        let saved: Settings =
+            serde_json::from_str(&fs::read_to_string(&path).expect("saved settings")).unwrap();
+        assert_eq!(saved.url, "https://example.com/chat");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn failed_save_keeps_memory_unchanged() {
+        let dir = temp_dir("failure");
+        let blocker = dir.join("not-a-directory");
+        fs::write(&blocker, b"x").expect("blocker file");
+        let path = blocker.join("settings.json");
+        let state = AppState::new(Settings::default(), path);
+        let original = state.snapshot().url;
+
+        let error = state
+            .update(|settings| settings.url = "https://example.com".to_string())
+            .unwrap_err();
+
+        assert_eq!(error, "save_failed");
+        assert_eq!(state.snapshot().url, original);
+        let _ = fs::remove_dir_all(&dir);
     }
 }
