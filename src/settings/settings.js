@@ -28,6 +28,8 @@
   let languageSaving = false;
   let languageRequest = 0;
   let pickingDownloadDir = false;
+  let autostartPending = false;
+  let autostartNext = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -304,7 +306,13 @@
   }
 
   function renderAutostart() {
-    el.autostartSwitch.setAttribute('aria-checked', String(state.autostart));
+    if (autostartPending && autostartNext !== null) {
+      el.autostartSwitch.setAttribute('aria-checked', String(autostartNext));
+      el.autostartSwitch.setAttribute('aria-disabled', 'true');
+    } else {
+      el.autostartSwitch.setAttribute('aria-checked', String(state.autostart));
+      el.autostartSwitch.setAttribute('aria-disabled', 'false');
+    }
   }
 
   function renderUrl() {
@@ -805,16 +813,22 @@
     });
 
     el.autostartSwitch.addEventListener('click', () => {
+      if (autostartPending) return;
+      autostartPending = true;
       const enabled = !state.autostart;
-      el.autostartSwitch.setAttribute('aria-checked', String(enabled));
+      autostartNext = enabled;
+      renderAutostart();
       invoke('set_autostart', { enabled })
         .then((dto) => {
           applyDto(dto);
-          renderAutostart();
         })
         .catch(() => {
-          renderAutostart();
           showToast('saveFailed');
+        })
+        .finally(() => {
+          autostartPending = false;
+          autostartNext = null;
+          renderAutostart();
         });
     });
 
