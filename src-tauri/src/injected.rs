@@ -102,6 +102,39 @@ fn logo_path() -> &'static str {
 mod tests {
     use super::*;
 
+    fn attribute_values<'a>(source: &'a str, attribute: &str) -> Vec<&'a str> {
+        let needle = format!("{attribute}=\"");
+        source
+            .split(&needle)
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+            .collect()
+    }
+
+    fn literal_call_keys<'a>(source: &'a str, prefix: &str) -> Vec<&'a str> {
+        source
+            .match_indices(prefix)
+            .filter_map(|(index, _)| {
+                let rest = &source[index + prefix.len()..];
+                rest.split('\'').next()
+            })
+            .filter(|value| !value.is_empty() && value.chars().all(|ch| ch.is_ascii_alphanumeric()))
+            .collect()
+    }
+
+    fn property_names<'a>(source: &'a str, prefix: &str) -> Vec<&'a str> {
+        source
+            .match_indices(prefix)
+            .filter_map(|(index, _)| {
+                let rest = &source[index + prefix.len()..];
+                let len = rest
+                    .find(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_'))
+                    .unwrap_or(rest.len());
+                (len > 0).then_some(&rest[..len])
+            })
+            .collect()
+    }
+
     #[test]
     fn logo_path_is_extracted() {
         let path = logo_path();
@@ -114,7 +147,10 @@ mod tests {
         let script = site_script();
         assert!(script.contains("window.__dscBoot"));
         assert!(script.contains("\"openExternal\":\"open-external\""));
+        assert!(script.contains("\"theme\":\"theme\""));
         assert!(script.contains("\"zoomIn\":\"zoom-in\""));
+        assert!(script.contains("\"zoomOut\":\"zoom-out\""));
+        assert!(script.contains("\"zoomReset\":\"zoom-reset\""));
         assert!(script.contains("\"zoomSignal\":\"__dsc_zoom__:\""));
         assert!(script.contains("\"activity\":\"activity\""));
         assert!(script.contains("\"platform\":\""));
@@ -170,5 +206,103 @@ mod tests {
         assert!(script.contains("\"dark\":false"));
         assert!(script.contains("\"lang\":\"zh-CN\""));
         assert!(script.contains("\"labels\":{"));
+    }
+
+    #[test]
+    fn site_scripts_consume_backend_action_and_theme_keys() {
+        let links = include_str!("../../src/inject/links.js");
+        let theme = include_str!("../../src/inject/theme.js");
+        let zoom = include_str!("../../src/inject/zoom.js");
+        let activity = include_str!("../../src/inject/activity.js");
+        let download = include_str!("../../src/inject/download.js");
+        let settings = include_str!("../../src/settings/settings.js");
+
+        assert!(links.contains("actions.openExternal"));
+        assert!(theme.contains("actions.theme"));
+        for key in ["zoomIn", "zoomOut", "zoomReset"] {
+            assert!(zoom.contains(&format!("actions.{key}")), "zoom.js: {key}");
+        }
+        assert!(activity.contains("actions.activity"));
+        assert!(download.contains("window.__dscDownloadNotice ="));
+        assert!(include_str!("downloads.rs").contains("window.__dscDownloadNotice"));
+        assert!(settings.contains("window.__dscSetTheme ="));
+        assert!(include_str!("settings_window.rs").contains("window.__dscSetTheme"));
+
+        let read_tokens = theme
+            .split("function readTokens(body)")
+            .nth(1)
+            .and_then(|rest| rest.split("function report()").next())
+            .expect("readTokens block");
+        assert!(read_tokens.contains("readVar(style, TOKEN_VARS.bg)"));
+        assert!(read_tokens.lines().any(|line| line.trim() == "bg,"));
+        for key in ["fg", "icon", "border", "hover", "accent", "brand"] {
+            assert!(
+                read_tokens.contains(&format!("{key}: readVar(style, TOKEN_VARS.{key})")),
+                "theme.js readTokens: {key}"
+            );
+        }
+    }
+
+    #[test]
+    fn titlebar_script_consumes_boot_actions_and_labels() {
+        let titlebar = include_str!("../../src/titlebar/titlebar.js");
+        let labels = serde_json::to_value(i18n::labels(Language::En)).unwrap();
+        let labels = labels.as_object().unwrap();
+
+        for call in [
+            "makeButton('dsc-pin', 'pin', 'togglePin')",
+            "makeButton('dsc-settings', 'settings', 'openSettings')",
+            "makeButton('dsc-minimize', 'minimize', 'minimize')",
+            "makeButton('dsc-maximize', 'maximize', 'maximize')",
+            "makeButton('dsc-close', 'close', 'close')",
+            "run('drag')",
+            "run('ready')",
+            "run('maximize')",
+        ] {
+            assert!(titlebar.contains(call), "titlebar.js action call: {call}");
+        }
+        let used_labels = property_names(titlebar, "LABELS.");
+        assert!(!used_labels.is_empty());
+        for key in used_labels {
+            assert!(labels.contains_key(key), "titlebar.js label key: {key}");
+        }
+    }
+
+    #[test]
+    fn settings_ui_keys_exist_in_labels() {
+        let html = include_str!("../../src/settings/index.html");
+        let settings = include_str!("../../src/settings/settings.js");
+        let labels = serde_json::to_value(i18n::labels(Language::En)).unwrap();
+        let labels = labels.as_object().unwrap();
+
+        let mut html_keys = 0;
+        for attribute in ["data-i18n", "data-i18n-title"] {
+            for key in attribute_values(html, attribute) {
+                html_keys += 1;
+                assert!(labels.contains_key(key), "settings HTML {attribute}: {key}");
+            }
+        }
+        assert!(html_keys >= 10);
+
+        let mut js_keys = 0;
+        for prefix in [
+            "labelText('",
+            "errorText('",
+            "showToast('",
+            "setHotkeyError('",
+            "setUrlError('",
+            "setDownloadError('",
+        ] {
+            for key in literal_call_keys(settings, prefix) {
+                js_keys += 1;
+                assert!(labels.contains_key(key), "settings.js {prefix}: {key}");
+            }
+        }
+        assert!(js_keys >= 5);
+
+        for key in ["shortcutTaken", "urlInvalid", "downloadDirInvalid"] {
+            assert!(settings.contains(&format!("'{key}'")), "settings.js: {key}");
+            assert!(labels.contains_key(key), "labels: {key}");
+        }
     }
 }
