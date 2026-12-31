@@ -510,7 +510,7 @@ fn creation_worker(app: AppHandle) {
         let mut st = main_state();
         st.destroying = false;
     }
-    match build_on_ui_thread(&app) {
+    match create_window_on_platform_thread(&app) {
         Ok(win) => {
             let focus = {
                 let mut st = main_state();
@@ -566,13 +566,16 @@ fn destroy_partial_main(app: &AppHandle) {
     }
 }
 
+// Build the main window on the thread the platform requires: Windows builds it
+// directly on the calling creation worker; other platforms marshal creation
+// to the main thread and wait for the result.
 #[cfg(target_os = "windows")]
-fn build_on_ui_thread(app: &AppHandle) -> Result<Window, String> {
+fn create_window_on_platform_thread(app: &AppHandle) -> Result<Window, String> {
     build_main_window(app).map_err(|err| err.to_string())
 }
 
 #[cfg(not(target_os = "windows"))]
-fn build_on_ui_thread(app: &AppHandle) -> Result<Window, String> {
+fn create_window_on_platform_thread(app: &AppHandle) -> Result<Window, String> {
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     let handle = app.clone();
     app.run_on_main_thread(move || {

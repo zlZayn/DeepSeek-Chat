@@ -102,7 +102,7 @@ pub fn refresh(app: &AppHandle) {
 fn on_menu_event(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         MENU_TOGGLE => window::toggle_from_tray(app),
-        MENU_SETTINGS => settings_window::open(app),
+        MENU_SETTINGS => settings_window::toggle(app),
         MENU_PIN => window::toggle_pin(app),
         MENU_AUTOSTART => {
             let enabled = !app.state::<AppState>().snapshot().autostart;
