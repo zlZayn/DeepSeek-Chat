@@ -25,11 +25,7 @@
   function report() {
     let height = 0;
     if (host) {
-      const marked = host.getAttribute('data-overlay-height');
-      const parsed = marked === null ? NaN : Number(marked);
-      height = Number.isFinite(parsed) && parsed >= 0
-        ? Math.ceil(parsed)
-        : Math.max(0, Math.ceil(host.getBoundingClientRect().height));
+      height = Math.max(0, Math.ceil(host.getBoundingClientRect().height));
     }
     if (height > 0) {
       if (hideTimer) {
@@ -79,7 +75,6 @@
     new MutationObserver(attach).observe(document.body, { childList: true });
     attach();
     window.addEventListener('resize', report);
-    setInterval(attach, 1000);
   }
 
   if (document.body) start();

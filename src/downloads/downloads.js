@@ -171,7 +171,6 @@
   const HOST_ID = '__dsc_download_stack';
   const HOST_STYLE = 'position:fixed;top:26px;right:26px;left:auto;bottom:auto;width:360px;height:auto;z-index:2147483647;margin:0;padding:0;display:block;box-sizing:border-box;pointer-events:none;';
   const DUR_EXIT = 170;
-  const DUR_OVERFLOW_EXIT = 250;
   const DUR_REDUCE = 120;
   const T_DONE = 5000;
   const T_FAILED = 8000;
@@ -553,8 +552,6 @@ button:focus-visible { outline: 2px solid var(--dsc-dl-accent); outline-offset: 
   list-style: none;
   pointer-events: none;
 }
-.dsc-dl-list[data-count="1"] { height: 56px; }
-.dsc-dl-list[data-count="2"] { height: 120px; }
 .dsc-dl-slot {
   position: absolute;
   top: 0;
@@ -579,11 +576,6 @@ button:focus-visible { outline: 2px solid var(--dsc-dl-accent); outline-offset: 
   pointer-events: none;
 }
 .dsc-dl-slot[data-exiting] .dsc-dl-card { pointer-events: none; }
-.dsc-dl-slot[data-exiting="overflow"] {
-  transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
-  z-index: 0;
-  pointer-events: none;
-}
 .dsc-dl-card {
   position: relative;
   width: 100%;
@@ -777,13 +769,8 @@ button.dsc-dl-main:focus-visible {
   from { opacity: 1; transform: translateY(0px) scale(1); }
   to { opacity: 0; transform: translateY(4px) scale(0.985); }
 }
-@keyframes dsc-dl-exit-overflow {
-  from { opacity: 1; transform: translateY(0px) scale(1); }
-  to { opacity: 0; transform: translateY(4px) scale(0.985); }
-}
 .dsc-dl-slot[data-enter="run"] .dsc-dl-card { animation: dsc-dl-enter 250ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .dsc-dl-slot[data-exiting] .dsc-dl-card { animation: dsc-dl-exit 170ms cubic-bezier(0.4, 0, 1, 1) both; }
-.dsc-dl-slot[data-exiting="overflow"] .dsc-dl-card { animation: dsc-dl-exit-overflow 240ms cubic-bezier(0.4, 0, 1, 1) both; }
 @keyframes dsc-dl-enter-reduce { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dsc-dl-exit-reduce { from { opacity: 1; } to { opacity: 0; } }
 @keyframes dsc-dl-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
@@ -813,7 +800,6 @@ button.dsc-dl-main:focus-visible {
 
     list = makeEl('div', 'dsc-dl-list');
     call2(setAttribute, list, 'role', 'list');
-    call2(setAttribute, list, 'data-count', '0');
     call1(appendChild, shadow, list);
 
     live = makeEl('div', 'dsc-dl-live');
@@ -1000,22 +986,23 @@ button.dsc-dl-main:focus-visible {
       index += 1;
       cur = cur.next;
     }
-    call2(setAttribute, list, 'data-count', numToStr(itemCount));
     updateOverlayHeight();
     if (hasFresh) requestFrame(releaseFreshSlots);
   }
 
   function updateOverlayHeight() {
-    if (!host) return;
+    if (!list) return;
     let needed = itemCount > 0 ? itemCount * 64 - 8 : 0;
     let cur = exitingHead;
     while (cur) {
-      const index = cur.exitIndex >= 0 ? cur.exitIndex : 0;
-      const bottom = index * 64 + 56;
+      const bottom = cur.index * 64 + 56;
       if (bottom > needed) needed = bottom;
       cur = cur.exitNext;
     }
-    call2(setAttribute, host, 'data-overlay-height', numToStr(needed));
+    // The list owns the real height, including cards still fading in place. The
+    // overlay bridge observes that layout size directly and resizes the native
+    // window from it, so there is no second height to keep in sync.
+    call2(setAttribute, list, 'style', 'height:' + numToStr(needed) + 'px');
   }
 
   function releaseFreshSlots() {
@@ -1145,6 +1132,17 @@ button.dsc-dl-main:focus-visible {
 
   /* ---------- removal / eviction ---------- */
 
+  function unlinkActive(it) {
+    if (it.prev) it.prev.next = it.next;
+    else head = it.next;
+    if (it.next) it.next.prev = it.prev;
+    else tail = it.prev;
+    it.prev = null;
+    it.next = null;
+    itemCount -= 1;
+    updatePaused();
+  }
+
   function finishExit(it) {
     if (it.removed) return;
     it.removed = true;
@@ -1159,36 +1157,25 @@ button.dsc-dl-main:focus-visible {
     updateOverlayHeight();
   }
 
-  function detach(it, overflow) {
+  function detach(it) {
     if (it.exiting || it.removed) return;
     it.exiting = true;
     it.hovered = false;
     it.focused = false;
     clearItemTimers(it);
-
-    if (it.prev) it.prev.next = it.next;
-    else head = it.next;
-    if (it.next) it.next.prev = it.prev;
-    else tail = it.prev;
-    it.prev = null;
-    it.next = null;
-    itemCount -= 1;
-    if (list) call2(setAttribute, list, 'data-count', numToStr(itemCount));
-    updatePaused();
+    unlinkActive(it);
 
     if (it.index < 0) {
       finishExit(it);
       scheduleLayout();
       return;
     }
-    call2(setAttribute, it.slot, 'data-exiting', overflow ? 'overflow' : '');
-    it.exitIndex = overflow ? maxVisible() : it.index;
-    if (overflow) call2(setAttribute, it.slot, 'data-index', numToStr(it.exitIndex));
+    call2(setAttribute, it.slot, 'data-exiting', '');
     call2(setAttribute, it.slot, 'aria-hidden', 'true');
     call2(setAttribute, it.slot, 'inert', '');
     appendExiting(it);
     updateOverlayHeight();
-    const delay = reduceMotion() ? DUR_REDUCE + 40 : overflow ? DUR_OVERFLOW_EXIT + 40 : DUR_EXIT + 40;
+    const delay = reduceMotion() ? DUR_REDUCE + 40 : DUR_EXIT + 40;
     it.exitTimer = later(function () {
       it.exitTimer = 0;
       finishExit(it);
@@ -1196,9 +1183,20 @@ button.dsc-dl-main:focus-visible {
     scheduleLayout();
   }
 
+  function discardItem(it) {
+    if (it.exiting || it.removed) return;
+    it.exiting = true;
+    it.hovered = false;
+    it.focused = false;
+    clearItemTimers(it);
+    unlinkActive(it);
+    finishExit(it);
+    scheduleLayout();
+  }
+
   function removeItem(it) {
     if (it.exiting || it.removed) return;
-    detach(it, false);
+    detach(it);
   }
 
   function evictOverflow() {
@@ -1215,7 +1213,7 @@ button.dsc-dl-main:focus-visible {
       }
       if (!victim) victim = tail;
       if (!victim) break;
-      detach(victim, true);
+      discardItem(victim);
     }
   }
 
@@ -1475,7 +1473,6 @@ button.dsc-dl-main:focus-visible {
     it.hovered = false;
     it.focused = false;
     it.index = -1;
-    it.exitIndex = -1;
     it.prev = null;
     it.next = null;
     it.exitPrev = null;
@@ -1518,7 +1515,6 @@ button.dsc-dl-main:focus-visible {
     it.hovered = false;
     it.focused = false;
     it.index = -1;
-    it.exitIndex = -1;
     it.prev = null;
     it.next = null;
     it.exitPrev = null;
