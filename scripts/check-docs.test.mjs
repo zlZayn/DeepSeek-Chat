@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 import { checkMarkdown, checkRepositoryDocs, headingAnchors } from './check-docs.mjs';
@@ -133,4 +134,23 @@ test('closes fences only on equal-or-longer markers and masks inline code before
   const { issues } = checkMarkdown(dir, 'docs/page.md');
   assert.equal(issues.length, 1);
   assert.match(issues[0], /missing link target: gone\.md/);
+});
+
+test('ignores tracked documentation deleted from the working tree', () => {
+  const dir = fixture({
+    'AGENTS.md': '# Rules\n',
+    'docs/gone.md': '# Gone\n',
+  });
+  for (const args of [
+    ['init'],
+    ['config', 'user.email', 'test@example.com'],
+    ['config', 'user.name', 'Test'],
+    ['add', 'AGENTS.md', 'docs/gone.md'],
+  ]) {
+    const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  }
+  fs.unlinkSync(path.join(dir, 'docs/gone.md'));
+  assert.doesNotThrow(() => checkRepositoryDocs(dir));
+  assert.deepEqual(checkRepositoryDocs(dir).issues, []);
 });

@@ -202,7 +202,8 @@ export function checkRepositoryDocs(rootDir = root) {
     const result = spawnSync('git', ['-C', rootDir, 'ls-files', '-z'], { encoding: 'utf8' });
     if (result.status === 0) {
       for (const relative of result.stdout.split('\0').filter(Boolean)) {
-        files.add(path.join(rootDir, ...relative.split('/')));
+        const tracked = path.join(rootDir, ...relative.split('/'));
+        if (fs.existsSync(tracked)) files.add(tracked);
       }
     }
   } catch {

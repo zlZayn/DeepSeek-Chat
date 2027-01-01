@@ -5,12 +5,10 @@ on:
     branches: [main]
     paths-ignore:
       - '**.md'
-      - '.agents/**'
       - 'docs/**'
   pull_request:
     paths-ignore:
       - '**.md'
-      - '.agents/**'
       - 'docs/**'
 
 concurrency:
