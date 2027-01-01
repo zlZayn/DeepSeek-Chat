@@ -145,6 +145,21 @@ export function checkRepositoryContracts(rootDir = root) {
       issues.push('src-tauri/tauri.macos.conf.json: macOS bundles must include app and dmg');
     }
   }
+  const scriptsDir = path.join(rootDir, 'scripts');
+  if (fs.existsSync(scriptsDir)) {
+    const testFiles = fs
+      .readdirSync(scriptsDir)
+      .filter((name) => name.endsWith('.test.mjs'))
+      .sort();
+    for (const workflow of ['.github/workflows/ci.yml', '.github/workflows/quality.yml']) {
+      const contents = read(rootDir, workflow);
+      for (const testFile of testFiles) {
+        if (!contents.includes(`scripts/${testFile}`)) {
+          issues.push(`${workflow}: does not run scripts/${testFile}`);
+        }
+      }
+    }
+  }
   return issues;
 }
 

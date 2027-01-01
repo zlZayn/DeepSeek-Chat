@@ -33,6 +33,9 @@ function fixture() {
     bundle: { targets: ['app', 'dmg'], macOS: { minimumSystemVersion: '13.2' } },
   });
   write('src-tauri/src/lib.rs', 'fn setup() {}\n');
+  write('scripts/build.test.mjs', '');
+  write('.github/workflows/ci.yml', 'run: node --test scripts/build.test.mjs\n');
+  write('.github/workflows/quality.yml', 'run: node --test scripts/build.test.mjs\n');
   return { dir, write };
 }
 
@@ -113,4 +116,15 @@ test('rejects both zoom hotkey spellings and calls in nested Rust modules', () =
     issues.some((issue) => issue.includes('tauri.windows.conf.json: must not duplicate')),
   );
   assert.ok(issues.some((issue) => issue.includes('src-tauri/src/ui/mod.rs')));
+});
+
+test('requires every JavaScript test file to run in both CI workflows', () => {
+  const { dir, write } = fixture();
+  write('scripts/new-behavior.test.mjs', '');
+  write('.github/workflows/ci.yml', 'run: node --test scripts/build.test.mjs scripts/new-behavior.test.mjs\n');
+  const issues = checkRepositoryContracts(dir);
+  assert.ok(
+    issues.some((issue) => issue.includes('quality.yml: does not run scripts/new-behavior.test.mjs')),
+  );
+  assert.ok(!issues.some((issue) => issue.includes('ci.yml: does not run')));
 });
