@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use tauri::window::Color;
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
     WebviewBuilder, WebviewUrl, Window, WindowBuilder, WindowEvent,
@@ -10,6 +11,7 @@ use tauri::{
 use crate::constants::{
     APP_NAME, SETTINGS_HEIGHT, SETTINGS_PAGE, SETTINGS_WIDTH, SETTINGS_WINDOW, TOP_BAR_HEIGHT,
 };
+use crate::injected;
 use crate::window;
 
 // Popover lifecycle: WANTED is the visible intent, OPEN_GATE serializes the
@@ -69,6 +71,8 @@ const POPOVER_MAIN_WAIT_MS: u64 = 5000;
 const POPOVER_MARGIN: f64 = 10.0;
 const MIN_HEIGHT: f64 = 360.0;
 const MAX_HEIGHT: f64 = 1200.0;
+const BACKGROUND_LIGHT: Color = Color(255, 255, 255, 255);
+const BACKGROUND_DARK: Color = Color(21, 21, 23, 255);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct WorkArea {
@@ -255,6 +259,8 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
     let Some(main) = window::main_window(app) else {
         return Ok(());
     };
+    let dark = window::current_dark();
+    let background = settings_background(dark);
     PRESENTED.store(false, Ordering::SeqCst);
     if let Ok(mut height) = CONTENT_HEIGHT.lock() {
         *height = 0.0;
@@ -269,6 +275,7 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         .shadow(true)
         .skip_taskbar(true)
         .visible(false)
+        .background_color(background)
         .parent(&main)?
         .build()?;
 
@@ -284,11 +291,21 @@ fn create(app: &AppHandle) -> tauri::Result<()> {
         _ => {}
     });
     win.add_child(
-        WebviewBuilder::new(SETTINGS_WINDOW, WebviewUrl::App(SETTINGS_PAGE.into())),
+        WebviewBuilder::new(SETTINGS_WINDOW, WebviewUrl::App(SETTINGS_PAGE.into()))
+            .background_color(background)
+            .initialization_script(injected::settings_boot(dark)),
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(SETTINGS_WIDTH, SETTINGS_HEIGHT),
     )?;
     Ok(())
+}
+
+fn settings_background(dark: bool) -> Color {
+    if dark {
+        BACKGROUND_DARK
+    } else {
+        BACKGROUND_LIGHT
+    }
 }
 
 /// Hotkey state is serialized on the main thread, so background hide paths
@@ -382,10 +399,16 @@ impl Drop for DialogGuard {
 }
 
 pub fn sync_theme(app: &AppHandle) {
+    let dark = window::current_dark();
+    let background = settings_background(dark);
+    if let Some(win) = app.get_window(SETTINGS_WINDOW) {
+        let _ = win.set_background_color(Some(background));
+    }
     if let Some(webview) = app.get_webview(SETTINGS_WINDOW) {
+        let _ = webview.set_background_color(Some(background));
         let script = format!(
-            "window.__dscSetTheme && window.__dscSetTheme({});",
-            window::current_dark()
+            "if (window.__dscSettingsBoot) window.__dscSettingsBoot.dark = {dark}; \
+             window.__dscSetTheme && window.__dscSetTheme({dark});"
         );
         let _ = webview.eval(script);
     }
@@ -742,6 +765,12 @@ mod tests {
     #[test]
     fn missing_window_creates_popover() {
         assert_eq!(open_action(false, false, false, false), OpenAction::Create);
+    }
+
+    #[test]
+    fn settings_background_matches_the_first_paint_tokens() {
+        assert_eq!(settings_background(false), Color(255, 255, 255, 255));
+        assert_eq!(settings_background(true), Color(21, 21, 23, 255));
     }
 
     #[test]

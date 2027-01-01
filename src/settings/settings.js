@@ -13,7 +13,7 @@
     htmlLang: 'zh-CN',
     platform: '',
     labels: {},
-    dark: false,
+    dark: Boolean(window.__dscSettingsBoot && window.__dscSettingsBoot.dark),
     version: '',
     downloadDir: null,
     defaultDownloadDir: '',

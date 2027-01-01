@@ -46,6 +46,12 @@ pub fn downloads_boot(dark: Option<bool>, viewport_height: f64, language: Langua
     format!("window.__dscBoot = {boot}; window.__dscDownloadsBoot = {theme};")
 }
 
+/// Boot script for the settings popover, available before its first style and paint.
+pub fn settings_boot(dark: bool) -> String {
+    let boot = json!({ "dark": dark });
+    format!("window.__dscSettingsBoot = {boot};")
+}
+
 /// Boot script for the local titlebar webview, run before its page scripts.
 pub fn titlebar_boot(
     pinned: bool,
@@ -249,6 +255,12 @@ mod tests {
         assert!(boot.contains("\"viewportHeight\":840.0"));
         assert!(boot.contains("\"copy\":{"));
         assert!(boot.contains("\"openTitle\":\"已下载：打开文件：{name}\""));
+    }
+
+    #[test]
+    fn settings_boot_carries_initial_theme() {
+        assert!(settings_boot(true).contains("\"dark\":true"));
+        assert!(settings_boot(false).contains("\"dark\":false"));
     }
 
     #[test]
