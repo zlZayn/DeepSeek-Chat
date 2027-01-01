@@ -42,7 +42,7 @@ jobs:
       - name: Check repository contracts
         run: node scripts/check-repo.mjs
       - name: Test repository contracts
-        run: node --test scripts/check-docs.test.mjs scripts/check-repo.test.mjs
+        run: node --test scripts/check-docs.test.mjs scripts/check-policy.test.mjs scripts/check-repo.test.mjs
       - name: Check documentation links and line endings
         run: node scripts/check-docs.mjs
       - name: Fetch Cargo dependencies

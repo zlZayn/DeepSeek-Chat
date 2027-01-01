@@ -10,9 +10,10 @@
     "check": "node scripts/build.mjs check",
     "test": "node scripts/build.mjs test",
     "check:docs": "node scripts/check-docs.mjs",
+    "hooks:install": "git config core.hooksPath .githooks",
     "check:repo": "node scripts/check-repo.mjs",
     "test:build": "node --test scripts/build.test.mjs",
-    "test:contracts": "node --test scripts/check-docs.test.mjs scripts/check-repo.test.mjs",
+    "test:contracts": "node --test scripts/check-docs.test.mjs scripts/check-policy.test.mjs scripts/check-repo.test.mjs",
     "check:js": "node scripts/build.mjs check-js"
   },
   "devDependencies": {
