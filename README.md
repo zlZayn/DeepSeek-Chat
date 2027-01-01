@@ -1,5 +1,10 @@
 # DeepSeek Chat
 
+[![CI](https://img.shields.io/github/actions/workflow/status/zlZayn/DeepSeek-Chat/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/zlZayn/DeepSeek-Chat/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/zlZayn/DeepSeek-Chat?label=release&style=flat-square)](https://github.com/zlZayn/DeepSeek-Chat/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20macOS%2013.2%2B-0078D4?style=flat-square)](https://github.com/zlZayn/DeepSeek-Chat#get-started)
+[![License](https://img.shields.io/badge/license-MIT-2EA44F?style=flat-square)](LICENSE)
+
 A lightweight, native-feeling desktop app for [DeepSeek Chat](https://chat.deepseek.com). It opens straight to the conversation, closes to the tray, and comes back from anywhere at a shortcut you choose.
 
 > Unofficial personal project, not affiliated with DeepSeek. All trademarks belong to their respective owners.
